@@ -27,7 +27,9 @@ Status of the PRD requirements. Backend scope only for now.
 - `pytest`: 69 tests, including gate tests (422, 200, tampered payload 400), rule tolerances, Hypothesis properties,
   fake-LLM fallback tests and response checks against `api/openapi.yaml`.
 - `cmd/eval.py` (regex mode): recall 100% per rule, precision 100%, 0 false alarms on the clean data room.
-- Not yet measured: LLM-mode eval with a real Groq key, quote acceptance rate on real model output.
+- `cmd/eval.py --llm` with OpenRouter (`nvidia/nemotron-3.5-super-vl:free`), 10 Dec 2026: recall 100% per rule, precision
+  100%, 0 false alarms, 105/105 quotes verified, 1 call and at most 4,806 tokens per run, 12–45 s per run.
+- Not yet measured: LLM mode with Groq (login failed), real founder documents.
 
 ## Tooling
 

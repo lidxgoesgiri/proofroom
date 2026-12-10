@@ -27,6 +27,8 @@ def chat(base_url: str, api_key: str, model: str, messages: list[dict], max_toke
     }
     if "gpt-oss" in model:
         body["reasoning_effort"] = "low"  # keeps hidden reasoning tokens inside the per-run budget
+    if "openrouter.ai" in base_url:
+        body["reasoning"] = {"enabled": False}  # free reasoning models otherwise spend max_tokens thinking, empty reply
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
         r = httpx.post(f"{base_url.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=timeout)

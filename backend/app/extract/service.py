@@ -16,7 +16,7 @@ from app.run.model import CATALOG, Fact
 
 PROMPT = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8")
 _MONTH_RE = re.compile(r"^20\d\d-(0[1-9]|1[0-2])$")
-MAX_OUTPUT_TOKENS = 2500
+MAX_OUTPUT_TOKENS = 4500  # ~45 facts with quotes; input + output stays under MAX_LLM_TOKENS
 
 
 @dataclass
@@ -41,9 +41,23 @@ def _render(sections: list[Section]) -> str:
 
 def _parse(content: str) -> list[dict]:
     content = re.sub(r"^```(?:json)?|```$", "", content.strip(), flags=re.M).strip()
-    data = json.loads(content)
+    try:
+        data = json.loads(content)
+    except ValueError:
+        data = _salvage(content)
     items = data.get("facts", []) if isinstance(data, dict) else data
     return [i for i in items if isinstance(i, dict)]
+
+
+def _salvage(content: str) -> dict:
+    """Output cut at max_tokens: keep the complete items before the cut instead of losing all of them."""
+    end = content.rfind("}")
+    while end > 0:
+        try:
+            return json.loads(content[: end + 1] + "]}")
+        except ValueError:
+            end = content.rfind("}", 0, end)
+    raise ValueError("no complete JSON item in the reply")
 
 
 def _value(section: Section, quote: str, value_text: str, fact: str) -> float | None:
@@ -121,15 +135,13 @@ def extract(sections: list[Section], router: Router) -> Extraction:
     acceptor = _Acceptor(sections, first.model)
     rejected = acceptor.take(items)
     rejected_total = len(rejected)
-    if rejected and calls < MAX_LLM_CALLS and tokens < MAX_LLM_TOKENS - 1500:
-        retry = messages + [
-            {"role": "assistant", "content": first.content},
-            {"role": "user", "content": "These items were rejected: the quote is not verbatim in the named "
-             "section, or it holds no number. Return corrected items only, same JSON format.\n"
-             + json.dumps(rejected, ensure_ascii=False)},
-        ]
+    retry = messages + [{"role": "user", "content": "These items were rejected: the quote is not verbatim in the "
+                         "named section, or it holds no number. Return corrected items only, same JSON format.\n"
+                         + json.dumps(rejected, ensure_ascii=False)}]
+    retry_out = min(1500, MAX_LLM_TOKENS - tokens - _estimate_tokens(system + user + retry[-1]["content"]))
+    if rejected and calls < MAX_LLM_CALLS and retry_out >= 300:  # the retry must fit in the per-run token budget
         try:
-            second = router.complete(retry, min(1500, MAX_LLM_TOKENS - tokens))
+            second = router.complete(retry, retry_out)
             calls, tokens = calls + 1, tokens + second.tokens
             before = len(acceptor.facts)
             acceptor.take(_parse(second.content))

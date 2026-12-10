@@ -100,3 +100,20 @@ def test_openrouter_provider_uses_free_models_with_backup():
 def test_provider_without_its_key_falls_back_to_regex():
     assert Router(Settings(llm_provider="openrouter", openrouter_api_key="", groq_api_key="g")).mode == "regex"
     assert Router(Settings(llm_provider="groq", groq_api_key="", openrouter_api_key="o")).mode == "regex"
+
+
+def test_truncated_reply_keeps_complete_items():
+    cut = '{"facts": [' + __import__("json").dumps(GOOD) + ', {"fact": "mrr", "doc": "deck.md", "quo'
+    ex = service.extract(SECTIONS, _router(FakeTransport(cut)))
+    assert ex.mode == "llm" and [(f.fact, f.value) for f in ex.facts] == [("arr", 380000)]
+
+
+def test_retry_is_skipped_when_it_would_exceed_the_token_budget():
+    class Big(FakeTransport):
+        def __call__(self, *a):
+            out = super().__call__(*a)
+            return type(out)(out.content, out.model, 7900)
+
+    fake = Big({"facts": [GOOD, FAKE]}, {"facts": []})
+    ex = service.extract(SECTIONS, _router(fake))
+    assert len(fake.calls) == 1 and ex.tokens <= 8000

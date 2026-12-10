@@ -8,7 +8,8 @@ MAX_LLM_TOKENS = 8000
 
 GROQ_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 # Free variants (":free"): no credits needed; 20 requests/minute, 50/day per account.
-OPENROUTER_MODELS = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"]
+# Nemotron first: the free Gemma pool is often rate-limited upstream (429), which wastes a daily request.
+OPENROUTER_MODELS = ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"]
 
 
 def _origins() -> list[str]:
