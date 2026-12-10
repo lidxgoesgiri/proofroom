@@ -4,7 +4,7 @@ from app.platform.llm.client import Completion, LLMUnavailable
 
 
 class FakeTransport:
-    """Stands in for Groq/Ollama. Each entry is a dict (returned as JSON), a string, or an exception to raise."""
+    """Stands in for the LLM. Each entry is a dict (returned as JSON), a string, or an exception to raise."""
 
     def __init__(self, *replies):
         self.replies = list(replies)
