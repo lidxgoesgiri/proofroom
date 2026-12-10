@@ -1,0 +1,11 @@
+{
+  "dataroom": "C (French number formats and month names)",
+  "conflicts": [
+    {"rule": "ARR_VS_MRR", "fact": "arr", "as_of": "2026-10"},
+    {"rule": "RUNWAY", "fact": "runway_months", "as_of": "2026-10"},
+    {"rule": "OPTION_POOL", "fact": "option_pool", "as_of": null},
+    {"rule": "SAME_FACT_DIFF", "fact": "headcount", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "revenue", "as_of": "2026-10"},
+    {"rule": "GROWTH_IMPLIED", "fact": "growth_mom", "as_of": "2026-10"}
+  ]
+}

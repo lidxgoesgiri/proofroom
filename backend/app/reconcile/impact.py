@@ -1,0 +1,90 @@
+"""Impact preview: recompute derived facts with the founder's value and list documents that need fixing."""
+
+from app.checkpoint.model import AffectedFact, FixItem
+from app.normalize.period import prev_month
+from app.reconcile.rules import MODEL, Index, differs, fmt, rel_diff
+from app.run.model import CATALOG, Conflict, Fact
+
+# Derived checks use the rule tolerances, not SAME_FACT_DIFF's.
+_TOLERANCE = {
+    "arr": lambda a, b: rel_diff(a, b) > 0.05,
+    "runway_months": lambda a, b: abs(a - b) > 1,
+    "growth_mom": lambda a, b: abs(a - b) > 3,
+    "arpa": lambda a, b: rel_diff(a, b) > 0.10,
+}
+
+
+def _model(ix: Index, key: str, month: str | None) -> float | None:
+    found = ix.at(key, month, MODEL)
+    return found[0].value if found else None
+
+
+def derived_facts(facts: list[Fact], key: str, month: str | None, value: float) -> list[AffectedFact]:
+    ix = Index(facts)
+    out: list[AffectedFact] = []
+
+    def add(fact: str, m: str | None, v: float, formula: str) -> None:
+        out.append(AffectedFact(fact=fact, as_of=m, value=round(v, 4), unit=CATALOG[fact][1], formula=formula))
+
+    if key == "mrr":
+        add("arr", month, value * 12, f"12 × {fmt(value, 'EUR')}")
+        before = _model(ix, "mrr", prev_month(month)) if month else None
+        if before:
+            add("growth_mom", month, (value / before - 1) * 100,
+                f"{fmt(value, 'EUR')} ÷ {fmt(before, 'EUR')} − 1")
+        customers = _model(ix, "paying_customers", month)
+        if customers:
+            add("arpa", month, value / customers, f"{fmt(value, 'EUR')} ÷ {customers:,.0f} customers")
+    elif key == "arr":
+        add("mrr", month, value / 12, f"{fmt(value, 'EUR')} ÷ 12")
+    elif key in ("cash", "net_burn"):
+        cash = value if key == "cash" else _model(ix, "cash", month)
+        burn = value if key == "net_burn" else _model(ix, "net_burn", month)
+        if cash and burn:
+            add("runway_months", month, cash / burn, f"{fmt(cash, 'EUR')} ÷ {fmt(burn, 'EUR')}")
+    elif key == "paying_customers" and value > 0:
+        mrr = _model(ix, "mrr", month)
+        if mrr:
+            add("arpa", month, mrr / value, f"{fmt(mrr, 'EUR')} ÷ {value:,.0f} customers")
+    elif key == "fully_diluted_shares" and value > 0:
+        old = ix.by_key["fully_diluted_shares"]
+        for pct_key in ("founder_ownership", "option_pool"):
+            pct = [f for f in ix.by_key[pct_key] if f.source.doc == "cap_table.csv"]
+            if pct and old:
+                add(pct_key, pct[0].as_of, pct[0].value * old[0].value / value,
+                    f"{pct[0].value:.2f}% × {old[0].value:,.0f} ÷ {value:,.0f}")
+    return out
+
+
+def documents_to_fix(facts: list[Fact], conflict: Conflict, value: float | None,
+                     derived: list[AffectedFact]) -> list[FixItem]:
+    fixes: list[FixItem] = []
+    seen: set[tuple] = set()
+
+    def push(item: FixItem) -> None:
+        key = (item.doc, item.location, item.fact)
+        if key not in seen:
+            seen.add(key)
+            fixes.append(item)
+
+    if value is None:
+        return fixes
+    for o in conflict.options:
+        if not o.derived and differs(conflict.fact, o.value, value):
+            push(FixItem(doc=o.doc, location=o.location, fact=conflict.fact, current=o.value, should_be=value,
+                         note=f"Replace {fmt(o.value, conflict.unit)} with {fmt(value, conflict.unit)}",
+                         conflict_id=conflict.id))
+        elif o.derived and _TOLERANCE.get(conflict.fact, lambda a, b: differs(conflict.fact, a, b))(o.value, value):
+            push(FixItem(doc=o.doc, location=o.location, fact=o.fact_id.rsplit(":", 1)[-1], current=None,
+                         should_be=None, note=f"Inputs disagree with the decided value: {o.formula}",
+                         conflict_id=conflict.id))
+    ix = Index(facts)
+    for d in derived:
+        check = _TOLERANCE.get(d.fact, lambda a, b, k=d.fact: differs(k, a, b))
+        for f in ix.at(d.fact, d.as_of):
+            if f.source.doc != MODEL and check(f.value, d.value):
+                push(FixItem(doc=f.source.doc, location=f.source.location, fact=d.fact, current=f.value,
+                             should_be=d.value,
+                             note=f"Recomputed from the decision: {d.formula} = {fmt(d.value, d.unit)}",
+                             conflict_id=conflict.id))
+    return fixes

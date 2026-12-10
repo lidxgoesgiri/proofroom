@@ -1,0 +1,33 @@
+{
+  "dataroom": "A (demo, fictional SAS)",
+  "conflicts": [
+    {"rule": "SAME_FACT_DIFF", "fact": "founder_ownership", "as_of": null},
+    {"rule": "SAME_FACT_DIFF", "fact": "mrr", "as_of": "2026-09"},
+    {"rule": "SAME_FACT_DIFF", "fact": "net_burn", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "revenue", "as_of": "2026-09"},
+    {"rule": "SAME_FACT_DIFF", "fact": "revenue", "as_of": "2026-11"},
+    {"rule": "SAME_FACT_DIFF", "fact": "headcount", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "paying_customers", "as_of": "2026-10"},
+    {"rule": "ARR_VS_MRR", "fact": "arr", "as_of": "2026-10"},
+    {"rule": "RUNWAY", "fact": "runway_months", "as_of": "2026-10"},
+    {"rule": "OWNERSHIP_SUM", "fact": "fully_diluted_shares", "as_of": "2026-11"},
+    {"rule": "OPTION_POOL", "fact": "option_pool", "as_of": null},
+    {"rule": "ROUND_TERMS", "fact": "pre_money", "as_of": null},
+    {"rule": "REVENUE_VS_CUSTOMERS", "fact": "arpa", "as_of": "2026-09"},
+    {"rule": "GROWTH_IMPLIED", "fact": "growth_mom", "as_of": "2026-10"},
+    {"rule": "STALE_FACT", "fact": "arr", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "cash", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "growth_mom", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "headcount", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "mrr", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "net_burn", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "paying_customers", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "runway_months", "as_of": "2026-11"}
+  ],
+  "controls": [
+    "deck MRR Oct 42k = model", "deck growth 8% = implied 8.0%", "deck ARPA 416 = 42000/101",
+    "deck cash 653k and burn 60k = model", "deck round size 1.5M = cap table", "deck founders 66.7% = cap table 66.67%",
+    "update ARR 504k = 12 x 42k", "update runway 11 = 653/60", "Nov ARR 534k = 12 x 44.5k",
+    "Nov option pool 10% = cap table", "projection '100k MRR by end of 2027' ignored"
+  ]
+}

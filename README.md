@@ -1,1 +1,102 @@
-# proofroom
+# Proofroom
+
+**AI reads. Code checks. You decide.**
+
+Proofroom checks a pre-seed or seed data room before due diligence. It reads four founder documents (cap table,
+financial model, deck text, recent investor updates), finds numbers that contradict each other, and asks the founder
+to decide the correct value and name the evidence. The fact sheet can only be exported once every critical
+contradiction has a decision.
+
+| Step | Done by | What the founder decides |
+| --- | --- | --- |
+| Read numbers from deck and updates | LLM (free Groq plan), regex fallback | — |
+| Read cap table and financial model | Code (CSV) | — |
+| Normalize units, match documents, recompute derived numbers | Code (9 deterministic rules) | — |
+| Set the correct number | — | Value, definition and evidence |
+| Fix documents and share the data room | — | Everything; Proofroom never acts outside |
+
+Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agents-founders-hetic-26.devpost.com/).
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set |
+| API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
+| CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval |
+| Frontend | Not built yet |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser] -- multipart files --> R[POST /runs]
+  subgraph API[FastAPI on Vercel, stateless]
+    R --> I[ingest: CSV + Markdown/PDF text]
+    I --> X[extract: LLM JSON, quotes verified]
+    X -. 429 / error .-> RX[regex fallback]
+    I --> N[normalize: €, k/M, French formats, months]
+    X --> N
+    RX --> N
+    N --> C[reconcile: 9 rules]
+    C --> S[sign result with HMAC]
+    P[POST /runs/preview] --> IM[impact preview]
+    E[POST /exports] --> G{gate: critical decided + evidence?}
+    G -- no --> E422[422 problem+json]
+    G -- yes --> RP[fact sheet, readiness report, fix list, decision log]
+  end
+  X -- deck + updates text only --> GQ[Groq free plan: gpt-oss-20b, backup qwen3.8-27b]
+  X -. local mode .-> OL[Ollama gpt-oss-20b]
+  S -- signed RunResult --> B
+  B -- run + decisions --> E
+```
+
+Only the extract module calls an LLM, and it only sends deck and update text. Cap table and financial model never
+leave the backend. There is no database and no file storage: the browser keeps the signed run result, and the
+backend verifies the signature and recomputes all matching on every preview and export.
+
+## Run the backend locally
+
+```bash
+cd backend
+uv sync
+cp .env.example .env          # optional: add GROQ_API_KEY; without it extraction runs in regex mode
+uv run uvicorn app.main:app --reload
+```
+
+Then try the demo:
+
+```bash
+curl localhost:8000/api/v1/health
+curl localhost:8000/api/v1/demo
+```
+
+Tests, lint and the evaluation set:
+
+```bash
+cd backend
+uv run pytest -q
+uv run ruff check .
+uv run python cmd/eval.py          # fails if recall < 90% for any rule
+cd ../api && npm ci && npm run lint
+```
+
+See [backend/README.md](backend/README.md) for the API walk-through and [docs/](docs/) for the submission
+sections.
+
+## Repository layout
+
+```text
+api/        OpenAPI 3.1 contract and lint config (source of truth)
+backend/    FastAPI app, demo data, eval data rooms, tests
+docs/       Backlog and Devpost submission sections
+```
+
+## Limits
+
+Proofroom is not a legal, tax or accounting audit. It does not read bank statements, contracts, scanned PDFs or
+spreadsheet formulas, and every report says so in a *Not checked* section.
+
+## License
+
+MIT

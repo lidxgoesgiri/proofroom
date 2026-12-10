@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # Health and demo take no input, so they have no client error to describe.
+  operation-4xx-response: off

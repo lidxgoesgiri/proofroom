@@ -1,0 +1,12 @@
+{
+  "name": "proofroom-api-contract",
+  "private": true,
+  "description": "Lint the Proofroom OpenAPI contract",
+  "scripts": {
+    "lint": "redocly lint openapi.yaml && spectral lint openapi.yaml --fail-severity=error"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.0.0",
+    "@stoplight/spectral-cli": "^6.15.0"
+  }
+}

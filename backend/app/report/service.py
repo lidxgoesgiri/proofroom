@@ -1,0 +1,180 @@
+"""Fact sheet, readiness report, fix list and decision log. Built only after the gate passes."""
+
+import csv
+import io
+from datetime import UTC, datetime
+
+from app.checkpoint.model import Decision, DecisionLogEntry, ExportResult, FixItem, SheetRow
+from app.reconcile import impact
+from app.reconcile.rules import fmt
+from app.run.model import CATALOG, SHEET_KEYS, Conflict, Fact, RunResult
+
+DISCLAIMER = ("Proofroom checks that numbers agree across the documents you uploaded. It is not a legal, tax or "
+              "accounting audit, and it does not verify numbers against bank statements or contracts.")
+_SOURCE_RANK = {"financial_model.csv": 0, "cap_table.csv": 1}
+
+
+def _latest_month(facts: list[Fact]) -> str | None:
+    return max((f.as_of for f in facts if f.as_of), default=None)
+
+
+def _resolved(conflict: Conflict, d: Decision) -> float | None:
+    from app.checkpoint.service import resolved_value  # local: avoids a cycle with checkpoint.service
+
+    return resolved_value(conflict, d)
+
+
+def fact_sheet(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[SheetRow]:
+    rows = []
+    for key in SHEET_KEYS:
+        facts = [f for f in run.facts if f.fact == key]
+        unit = CATALOG[key][1]
+        if not facts:
+            rows.append(SheetRow(fact=key, value=None, unit=unit, as_of=None, source="Not found in any document",
+                                 evidence="—", decision=None))
+            continue
+        structural = CATALOG[key][2]
+        month = None if structural else _latest_month(facts)
+        here = facts if structural else [f for f in facts if f.as_of == month]
+        cards = [c for c in conflicts if c.fact == key and (structural or c.as_of == month)]
+        cards.sort(key=lambda c: c.severity != "critical")
+        decided = next(((c, decisions[c.id]) for c in cards if c.id in decisions), None)
+        if decided and decided[1].type != "defer":
+            c, d = decided
+            ev = f"{d.evidence.document} ({d.evidence.kind})" if d.evidence else "—"
+            src = next((o for o in c.options if o.fact_id == d.chosen_fact), None)
+            rows.append(SheetRow(
+                fact=key, value=_resolved(c, d), unit=unit, as_of=month or c.as_of or _latest_month(here),
+                source=f"{src.doc}, {src.location}" if src else "Entered by founder", evidence=ev,
+                decision=f"{c.id} ({d.type})",
+                definitions=d.definitions if d.type == "definition_difference" else None))
+            continue
+        best = sorted(here, key=lambda f: (_SOURCE_RANK.get(f.source.doc, 2), f.id))[0]
+        if cards:
+            state = f"Open: {', '.join(c.id for c in cards)} not decided" if not decided else \
+                f"Deferred: {decided[0].id}"
+        else:
+            docs = sorted({f.source.doc for f in here})
+            state = f"Consistent across {len(docs)} document(s)"
+        rows.append(SheetRow(fact=key, value=best.value, unit=unit, as_of=month or best.as_of,
+                             source=f"{best.source.doc}, {best.source.location}", evidence=state, decision=None))
+    return rows
+
+
+def fix_list(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[FixItem]:
+    out: list[FixItem] = []
+    for c in conflicts:
+        d = decisions.get(c.id)
+        if not d or d.type == "defer":
+            continue
+        if d.type == "definition_difference":
+            for o in c.options:
+                definition = (d.definitions or {}).get(o.fact_id)
+                if definition and not o.derived:
+                    out.append(FixItem(doc=o.doc, location=o.location, fact=c.fact, current=o.value, should_be=None,
+                                       note=f"Label the figure with its definition: {definition}", conflict_id=c.id))
+            continue
+        value = _resolved(c, d)
+        derived = impact.derived_facts(run.facts, c.fact, c.as_of, value) if value is not None else []
+        out.extend(impact.documents_to_fix(run.facts, c, value, derived))
+    return sorted(out, key=lambda f: (f.doc, f.location, f.conflict_id))
+
+
+def csv_safe(cell: object) -> str:
+    text = "" if cell is None else str(cell)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text  # blocks formula injection
+
+
+def fix_list_csv(items: list[FixItem]) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["doc", "location", "fact", "current", "should_be", "note", "conflict_id"])
+    for i in items:
+        w.writerow([csv_safe(v) for v in (i.doc, i.location, i.fact, i.current, i.should_be, i.note, i.conflict_id)])
+    return buf.getvalue()
+
+
+def decision_log(conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[DecisionLogEntry]:
+    out = []
+    for c in conflicts:
+        d = decisions.get(c.id)
+        if not d:
+            continue
+        when = (d.decided_at or datetime.now(UTC)).isoformat()
+        out.append(DecisionLogEntry(conflict_id=c.id, rule=c.rule, severity=c.severity, fact=c.fact, as_of=c.as_of,
+                                    type=d.type, value=_resolved(c, d), chosen_fact=d.chosen_fact,
+                                    definitions=d.definitions, evidence=d.evidence, reason=d.reason, decided_at=when))
+    return out
+
+
+def _value(row: SheetRow) -> str:
+    return "—" if row.value is None else fmt(row.value, row.unit)
+
+
+def _md_cell(text: object) -> str:
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def fact_sheet_md(rows: list[SheetRow]) -> str:
+    lines = ["# Fact sheet", "", "| Fact | Value | As of | Source | Evidence | Decision |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    for r in rows:
+        lines.append("| " + " | ".join(_md_cell(x) for x in (
+            r.fact, _value(r), r.as_of or "—", r.source, r.evidence, r.decision or "—")) + " |")
+    glossary = [(r.fact, k, v) for r in rows if r.definitions for k, v in r.definitions.items()]
+    if glossary:
+        lines += ["", "## Glossary", ""] + [f"- **{f}** ({_md_cell(k)}): {_md_cell(v)}" for f, k, v in glossary]
+    return "\n".join(lines) + "\n"
+
+
+def readiness_md(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision],
+                 fixes: list[FixItem]) -> str:
+    crit = [c for c in conflicts if c.severity == "critical"]
+    warn = [c for c in conflicts if c.severity == "warning"]
+    deferred = [c for c in warn if c.id in decisions and decisions[c.id].type == "defer"]
+    open_warn = [c for c in warn if c.id not in decisions]
+    evidence = sorted({f"{d.evidence.document} ({d.evidence.kind})" for d in decisions.values() if d.evidence})
+    u = run.usage
+    lines = [
+        "# Data room readiness report", "",
+        f"Run `{run.run_id}` · {len(run.facts)} facts read · {len(conflicts)} conflicts "
+        f"({len(crit)} critical, {len(warn)} warnings)", "",
+        "## Status", "",
+        f"- Critical conflicts decided with evidence: {len(crit)} of {len(crit)}",
+        f"- Warnings decided: {len(warn) - len(deferred) - len(open_warn)} · deferred: {len(deferred)} · "
+        f"open: {len(open_warn)}",
+        f"- Document fixes to make before sharing: {len(fixes)}", "",
+        "## Conflicts and decisions", "",
+        "| ID | Rule | Severity | Fact | Month | Decision |", "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for c in conflicts:
+        d = decisions.get(c.id)
+        what = "open" if not d else d.type if d.type != "defer" else f"deferred: {d.reason}"
+        lines.append("| " + " | ".join(_md_cell(x) for x in (
+            c.id, c.rule, c.severity, c.fact, c.as_of or "—", what)) + " |")
+    lines += ["", "## Fixes per document", ""]
+    by_doc: dict[str, list[FixItem]] = {}
+    for f in fixes:
+        by_doc.setdefault(f.doc, []).append(f)
+    for doc, items in by_doc.items():
+        lines.append(f"### {doc}")
+        lines += [f"- {i.location}: {i.note} ({i.conflict_id})" for i in items]
+        lines.append("")
+    if not by_doc:
+        lines += ["No document changes needed.", ""]
+    lines += ["## Attach to the data room", ""] + ([f"- {e}" for e in evidence] or ["- No evidence listed"])
+    lines += ["", "## Not checked", ""] + [f"- {n}" for n in run.not_checked]
+    lines += ["", "## Run statistics", "",
+              f"- Extraction mode: {u.mode}" + (f" ({u.model})" if u.model else ""),
+              f"- LLM calls: {u.llm_calls} · tokens: {u.tokens}",
+              f"- Quotes checked: {u.quotes_checked} · rejected: {u.quotes_rejected}", "",
+              f"_{DISCLAIMER}_", ""]
+    return "\n".join(lines)
+
+
+def build(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> ExportResult:
+    sheet = fact_sheet(run, conflicts, decisions)
+    fixes = fix_list(run, conflicts, decisions)
+    return ExportResult(fact_sheet_md=fact_sheet_md(sheet), fact_sheet=sheet,
+                        readiness_report_md=readiness_md(run, conflicts, decisions, fixes), fix_list=fixes,
+                        fix_list_csv=fix_list_csv(fixes), decision_log=decision_log(conflicts, decisions))
