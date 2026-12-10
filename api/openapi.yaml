@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Proofroom API
-  version: 0.1.0
+  version: 0.2.0
   license:
     name: MIT
     identifier: MIT
@@ -35,7 +35,7 @@ paths:
       - health
       operationId: getHealth
       summary: Status, version and active extraction mode
-      description: Liveness check. mode is llm, ollama or regex.
+      description: Status, extraction mode, rules version, and each model step's quota state.
       responses:
         '200':
           description: Service is up
@@ -49,22 +49,25 @@ paths:
       - demo
       operationId: getDemo
       summary: Demo data room as text (fictional SAS)
-      description: The four inputs of a synthetic data room. Every company, person and number is made up.
+      description: 'Demo files of a fictional SAS plus recorded_run: a real model run of them, recomputed and signed
+        at request time (usage.mode = recorded, usage.recorded_at, usage.model). Not rate limited.'
       responses:
         '200':
           description: The four demo inputs
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Documents'
+                $ref: '#/components/schemas/DemoResponse'
   /api/v1/runs:
     post:
       tags:
       - runs
       operationId: createRun
       summary: Read documents and list contradicting numbers
-      description: At most 2 LLM calls and 8,000 tokens per run (Groq, OpenRouter free models or local Ollama). Quota errors fall back to the backup model, then
-        to regex extraction; the mode used is in usage.mode.
+      description: 'Two LLM calls at most (deck lines, latest update lines), each at most 2,500 input and 1,000
+        output tokens, 7,000 per run. Order: X-Groq-Key, primary model, backup model, regex; usage.fallback_path
+        records each step. An exhausted model quota is not an error: the run still returns 200. Rate limit: 6 runs
+        per 10 minutes per IP.'
       parameters:
       - name: X-Groq-Key
         in: header
@@ -86,7 +89,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/RunResult'
         '400':
-          description: A file does not match its template (row and column given)
+          description: A file does not match its template (all row and column problems at once)
           content:
             application/problem+json:
               schema:
@@ -98,7 +101,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '429':
-          description: Too many runs from this client
+          description: More than 6 runs in 10 minutes from this IP
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: File type is not CSV, Markdown or PDF
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error; includes request_id
           content:
             application/problem+json:
               schema:
@@ -124,7 +139,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/PreviewResult'
         '400':
-          description: Invalid signature, unknown conflict or malformed body
+          description: Signature invalid, run older than 24 hours, unknown conflict or malformed body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The server's rules version changed since the run
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error; includes request_id
           content:
             application/problem+json:
               schema:
@@ -150,7 +177,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExportResult'
         '400':
-          description: Invalid signature, unknown conflict or malformed body
+          description: Signature invalid, run older than 24 hours, unknown conflict or malformed body
           content:
             application/problem+json:
               schema:
@@ -161,6 +188,18 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/CheckpointProblem'
+        '409':
+          description: The server's rules version changed since the run
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Unexpected error; includes request_id
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   schemas:
     AffectedFact:
@@ -351,6 +390,16 @@ components:
       - evidence
       - reason
       - decided_at
+    DemoResponse:
+      properties:
+        files:
+          $ref: '#/components/schemas/Documents'
+        recorded_run:
+          $ref: '#/components/schemas/RunResult'
+      type: object
+      required:
+      - files
+      - recorded_run
     Documents:
       properties:
         cap_table:
@@ -493,11 +542,33 @@ components:
           type: string
         mode:
           type: string
+        rules_version:
+          type: string
+        models:
+          items:
+            $ref: '#/components/schemas/ModelStatus'
+          type: array
       type: object
       required:
       - status
       - version
       - mode
+      - rules_version
+      - models
+    ModelStatus:
+      properties:
+        model:
+          type: string
+        status:
+          type: string
+        reset_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - model
+      - status
     Option:
       properties:
         fact_id:
@@ -561,10 +632,13 @@ components:
       - title
       - status
       - detail
-      description: RFC 9457 problem details
+      description: RFC 9457 problem details. type is one of /problems/file-schema-invalid, unsupported-file, payload-too-large,
+        signature-invalid, run-expired, rules-version-mismatch, checkpoint-incomplete, rate-limited, internal, invalid-request,
+        unknown-conflict.
       properties:
         type:
           type: string
+          pattern: ^/problems/[a-z-]+$
         title:
           type: string
         status:
@@ -578,10 +652,12 @@ components:
           items:
             type: object
             required:
-            - message
+            - problem
             properties:
               file:
-                type: string
+                type:
+                - string
+                - 'null'
               row:
                 type:
                 - integer
@@ -592,17 +668,29 @@ components:
                 type:
                 - string
                 - 'null'
-              location:
-                type: string
-              message:
+              problem:
                 type: string
         unknown:
           type: array
           items:
             type: string
+        request_id:
+          type: string
+        retry_after:
+          type: integer
+          minimum: 0
+          maximum: 600
     RunResult:
       properties:
         run_id:
+          type: string
+        created_at:
+          type: string
+        expires_at:
+          type: string
+        rules_version:
+          type: string
+        extractor_version:
           type: string
         facts:
           items:
@@ -624,6 +712,10 @@ components:
       type: object
       required:
       - run_id
+      - created_at
+      - expires_at
+      - rules_version
+      - extractor_version
       - facts
       - conflicts
       - not_checked
@@ -673,6 +765,10 @@ components:
           type: string
         quote:
           type: string
+        line_id:
+          anyOf:
+          - type: string
+          - type: 'null'
       type: object
       required:
       - doc
@@ -699,11 +795,11 @@ components:
           description: Markdown with one '## Slide N' heading per slide, or a text PDF
         updates:
           type: array
-          maxItems: 6
+          maxItems: 12
           items:
             type: string
             contentMediaType: text/markdown
-          description: One Markdown file per month, named YYYY-MM.md
+          description: One Markdown file per month, named YYYY-MM.md; up to 12, only the three latest are read
     Usage:
       properties:
         mode:
@@ -712,7 +808,7 @@ components:
           - llm
           - ollama
           - regex
-          - cache
+          - recorded
         model:
           anyOf:
           - type: string
@@ -721,8 +817,18 @@ components:
           type: integer
           default: 0
           minimum: 0
-          maximum: 2
+          maximum: 20
         tokens:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 100000
+        input_tokens:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 100000
+        output_tokens:
           type: integer
           default: 0
           minimum: 0
@@ -737,11 +843,33 @@ components:
           default: 0
           minimum: 0
           maximum: 10000
+        rejected_facts:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 10000
+        truncated:
+          type: boolean
+          default: false
+        fallback_path:
+          items:
+            type: string
+          type: array
+        stage_ms:
+          additionalProperties:
+            type: integer
+            minimum: 0
+            maximum: 600000
+          type: object
         duration_ms:
           type: integer
           default: 0
           minimum: 0
           maximum: 600000
+        recorded_at:
+          anyOf:
+          - type: string
+          - type: 'null'
       type: object
       required:
       - mode

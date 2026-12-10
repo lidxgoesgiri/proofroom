@@ -1,7 +1,10 @@
 """You decide: the backend gate. Export stays locked until every critical conflict has a decision and evidence."""
 
+from datetime import UTC, datetime
+
 from app.checkpoint.model import Decision, ExportResult, PreviewRequest, PreviewResult
 from app.platform.apperr import ProblemError
+from app.platform.config import RULES_VERSION
 from app.platform.signing import verify
 from app.reconcile import impact
 from app.reconcile.engine import reconcile
@@ -10,10 +13,17 @@ from app.run.model import Conflict, RunResult
 
 
 def trusted_conflicts(run: RunResult, secret: str) -> list[Conflict]:
-    """Reject tampered payloads, then recompute matching from the signed facts instead of trusting the client."""
+    """Reject tampered, expired or outdated runs, then recompute matching from the signed facts."""
     if not verify(run.model_dump(mode="json"), secret):
-        raise ProblemError(400, "invalid-signature", "Invalid run signature",
-                           "The run payload was modified or signed by another server. Start a new run.")
+        raise ProblemError(400, "signature-invalid", "This result was changed",
+                           "The run payload was modified or signed by another server. Run the check again.")
+    if datetime.fromisoformat(run.expires_at) < datetime.now(UTC):
+        raise ProblemError(400, "run-expired", "This result is older than 24 hours",
+                           "Run results are valid for 24 hours. Run the check again.")
+    if run.rules_version != RULES_VERSION:
+        raise ProblemError(409, "rules-version-mismatch", "Proofroom was updated",
+                           f"This run used rules {run.rules_version}; the server now uses {RULES_VERSION}. "
+                           "Run the check again.")
     return reconcile(run.facts)
 
 

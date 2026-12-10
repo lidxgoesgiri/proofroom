@@ -1,27 +1,48 @@
-from app.platform.config import MAX_UPLOAD_BYTES
+import json
+import logging
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from app.platform.apperr import ProblemError
+from app.platform.config import MAX_UPLOAD_BYTES, RULES_VERSION
+from app.platform.signing import sign
+from app.run.ingest import parse_cap_table, parse_financial_model
 from app.testkit.app import client
 from app.testkit.contract import assert_matches
-from app.testkit.datarooms import upload_files
+from app.testkit.datarooms import decide_all, upload_files
 
 c = client()
+MODEL_HEADER = "month,mrr_eur,revenue_eur,cash_eur,net_burn_eur,headcount,paying_customers\n"
 
 
-def test_health_and_demo_match_contract():
-    for path in ("/api/v1/health", "/api/v1/demo"):
-        r = c.get(path)
-        assert r.status_code == 200
-        assert_matches(path, "get", r)
+def test_health_reports_mode_rules_and_models():
+    r = c.get("/api/v1/health")
+    assert r.status_code == 200
+    assert_matches("/api/v1/health", "get", r)
+    assert r.json()["rules_version"] == RULES_VERSION
 
 
-def test_demo_run_uses_cache_and_matches_contract():
+# BE-08 recorded demo
+def test_demo_returns_files_and_a_signed_recorded_run():
+    r = c.get("/api/v1/demo")
+    assert r.status_code == 200
+    assert_matches("/api/v1/demo", "get", r)
+    run = r.json()["recorded_run"]
+    assert run["usage"]["mode"] == "recorded" and run["usage"]["recorded_at"]
+    assert len(run["conflicts"]) == 22 and sum(x["severity"] == "critical" for x in run["conflicts"]) == 10
+    export = c.post("/api/v1/exports", json={"run": run, "decisions": decide_all(run, warnings=True)})
+    assert export.status_code == 200, "the recorded run is signed at request time, so the checkpoint accepts it"
+
+
+def test_live_run_without_a_model_falls_back_to_regex_and_matches_contract():
     r = c.post("/api/v1/runs", files=upload_files())
     assert r.status_code == 200
     assert_matches("/api/v1/runs", "post", r)
     body = r.json()
-    assert body["usage"]["mode"] == "cache"
-    assert body["signature"].startswith("hmac-sha256:")
+    assert body["usage"]["mode"] == "regex" and body["usage"]["fallback_path"] == ["regex"]
+    assert body["signature"].startswith("hmac-sha256:") and body["rules_version"] == RULES_VERSION
     assert len(body["conflicts"]) == 22
-    assert sum(x["severity"] == "critical" for x in body["conflicts"]) == 10
 
 
 def test_conflict_cards_have_no_preselected_value_and_keep_quotes():
@@ -33,32 +54,107 @@ def test_conflict_cards_have_no_preselected_value_and_keep_quotes():
             assert o["quote"] and o["location"]
 
 
-def test_bad_csv_points_to_row_and_column():
+# BE-06 French CSV
+def test_french_excel_csv_semicolons_decimal_commas_cp1252_and_month_names():
+    model = ("month;mrr_eur;revenue_eur;cash_eur;net_burn_eur;headcount;paying_customers\r\n"
+             "novembre 2026;42 000;43 100,5;653 000;60 000;14;101\r\n"
+             "11/2025;1 000;1 000;1 000;1 000;1;1\r\n").encode("cp1252")
     files = upload_files()
-    files[1] = ("financial_model", ("financial_model.csv",
-                                    "month,mrr_eur,revenue_eur,cash_eur,net_burn_eur,headcount,paying_customers\n"
-                                    "2026-10,42k?,1,1,1,1,1\n"))
+    files[1] = ("financial_model", ("financial_model.csv", model))
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 200, r.json()
+    facts = {(f["fact"], f["as_of"]): f for f in r.json()["facts"] if f["source"]["doc"] == "financial_model.csv"}
+    assert facts[("revenue", "2026-11")]["value"] == 43100.5
+    assert facts[("mrr", "2025-11")]["value"] == 1000
+    assert facts[("mrr", "2026-11")]["source"]["location"].startswith("financial_model.csv!B2")
+
+
+def test_bom_and_dotted_month_are_accepted():
+    facts = parse_financial_model("\ufeff" + MODEL_HEADER + "nov. 2026,1,1,1,1,1,1\n")
+    assert facts[0].as_of == "2026-11"
+
+
+def test_all_csv_errors_come_back_at_once_with_row_column_and_problem():
+    files = upload_files()
+    files[1] = ("financial_model", ("financial_model.csv", MODEL_HEADER + "2026-10,42k?,1,1,1,1,1\nsoon,1,1,1,1,1,1\n"))
     r = c.post("/api/v1/runs", files=files)
     assert r.status_code == 400
     assert_matches("/api/v1/runs", "post", r)
-    err = r.json()["errors"][0]
-    assert (err["row"], err["column"]) == (2, "mrr_eur")
+    body = r.json()
+    assert body["type"] == "/problems/file-schema-invalid"
+    assert [(e["row"], e["column"]) for e in body["errors"]] == [(2, "mrr_eur"), (3, "month")]
+    assert all(e["problem"] for e in body["errors"])
 
 
-def test_missing_column_is_400():
+def test_missing_column_and_row_limits():
     files = upload_files()
     files[0] = ("cap_table", ("cap_table.csv", "holder,shares\nA,1\n"))
     r = c.post("/api/v1/runs", files=files)
-    assert r.status_code == 400
-    assert {e["column"] for e in r.json()["errors"]} >= {"security", "as_of"}
+    assert r.status_code == 400 and {e["column"] for e in r.json()["errors"]} >= {"security", "as_of"}
+    many = "holder,holder_type,security,shares,invested_eur,as_of\n" + "a,founder,common,1,0,2026-11-30\n" * 501
+    with pytest.raises(ProblemError):
+        parse_cap_table(many)
 
 
+# BE-10 error catalog
 def test_upload_over_limit_is_413():
     files = upload_files()
     files[2] = ("deck", ("deck.md", "x" * (MAX_UPLOAD_BYTES + 10)))
     r = c.post("/api/v1/runs", files=files)
-    assert r.status_code == 413
+    assert r.status_code == 413 and r.json()["type"] == "/problems/payload-too-large"
     assert_matches("/api/v1/runs", "post", r)
+
+
+def test_unsupported_file_type_is_415():
+    files = upload_files()
+    files[2] = ("deck", ("deck.pptx", b"PK\x03\x04"))
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 415 and r.json()["type"] == "/problems/unsupported-file"
+    assert_matches("/api/v1/runs", "post", r)
+
+
+def test_unexpected_error_is_500_with_request_id(monkeypatch):
+    from app.run import service
+
+    monkeypatch.setattr(service, "run", lambda *a, **k: 1 / 0)
+    r = client(raise_server_exceptions=False).post("/api/v1/runs", files=upload_files())
+    assert r.status_code == 500 and r.json()["type"] == "/problems/internal"
+    assert r.json()["request_id"]
+
+
+# BE-09 signature, expiry, rules version
+def _resign(run: dict, **changes) -> dict:
+    run = {**run, **changes}
+    run["signature"] = sign(run, "dev-only-secret")
+    return run
+
+
+def test_expired_run_is_400_and_other_rules_version_is_409():
+    run = c.post("/api/v1/runs", files=upload_files()).json()
+    old = (datetime.now(UTC) - timedelta(hours=1)).replace(microsecond=0).isoformat()
+    r = c.post("/api/v1/exports", json={"run": _resign(run, expires_at=old), "decisions": []})
+    assert r.status_code == 400 and r.json()["type"] == "/problems/run-expired"
+    r = c.post("/api/v1/exports", json={"run": _resign(run, rules_version="0.9.0"), "decisions": []})
+    assert r.status_code == 409 and r.json()["type"] == "/problems/rules-version-mismatch"
+    assert_matches("/api/v1/exports", "post", r)
+
+
+def test_signature_covers_expiry():
+    run = c.post("/api/v1/runs", files=upload_files()).json()
+    later = (datetime.now(UTC) + timedelta(days=30)).replace(microsecond=0).isoformat()
+    r = c.post("/api/v1/exports", json={"run": {**run, "expires_at": later}, "decisions": []})
+    assert r.status_code == 400 and r.json()["type"] == "/problems/signature-invalid"
+
+
+# BE-11 logs
+def test_log_line_has_stats_but_no_document_text_or_key(caplog):
+    with caplog.at_level(logging.INFO, logger="proofroom"):
+        c.post("/api/v1/runs", files=upload_files(), headers={"X-Groq-Key": "gsk_secret_value"})
+    lines = [json.loads(r.message) for r in caplog.records if r.message.startswith("{")]
+    line = next(x for x in lines if x["route"] == "POST /api/v1/runs")
+    want = {"request_id", "status", "duration_ms", "stage_ms", "mode", "fallback_path", "facts", "conflicts"}
+    assert want <= set(line)
+    assert "gsk_secret_value" not in caplog.text and "42k MRR" not in caplog.text and "Brindille" not in caplog.text
 
 
 def test_byok_header_never_echoed():
@@ -66,9 +162,17 @@ def test_byok_header_never_echoed():
     assert "gsk_secret_value" not in r.text
 
 
-def test_production_refuses_the_public_dev_secret(monkeypatch):
-    import pytest
+# BE-14 rate limit
+def test_seventh_run_in_ten_minutes_is_429():
+    for _ in range(6):
+        assert c.post("/api/v1/runs", files=upload_files()).status_code == 200
+    r = c.post("/api/v1/runs", files=upload_files())
+    assert r.status_code == 429 and r.json()["type"] == "/problems/rate-limited"
+    assert "Try again in" in r.json()["detail"]
+    assert c.get("/api/v1/demo").status_code == 200, "demo and health are not rate limited"
 
+
+def test_production_refuses_the_public_dev_secret(monkeypatch):
     from app.bootstrap import create_app
 
     monkeypatch.setenv("VERCEL", "1")

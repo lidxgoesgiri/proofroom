@@ -42,7 +42,7 @@ def test_tampered_run_is_rejected():
     forged["conflicts"] = []  # try to skip the gate by dropping conflicts
     r = c.post("/api/v1/exports", json={"run": forged, "decisions": []})
     assert r.status_code == 400
-    assert r.json()["type"] == "/problems/invalid-signature"
+    assert r.json()["type"] == "/problems/signature-invalid"
     assert_matches("/api/v1/exports", "post", r)
 
 
