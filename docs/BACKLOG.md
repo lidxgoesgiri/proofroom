@@ -17,7 +17,7 @@ Status of the PRD requirements. Backend scope only for now.
 | FR-11 | Export gate, HTTP 422 | Done | `app/checkpoint/service.py` |
 | FR-12 | Fact sheet, readiness report, fix list, decision log (MD + JSON) | Done; PDF via browser print pending UI | `app/report/service.py` |
 | FR-13 | Public due diligence checklist | Dropped for the MVP: Proofroom only receives four files, so a completeness check would repeat the *Not checked* list. Revisit if uploads widen. | — |
-| FR-14 | Fallback chain Groq (or Mistral), backup model, regex; Ollama local | Done | `app/platform/llm/` |
+| FR-14 | Fallback chain Groq (or OpenRouter free models), backup model, regex; Ollama local | Done | `app/platform/llm/` |
 | FR-15 | Bring your own Groq key, never stored | Done (`X-Groq-Key`) | `app/run/handler.py` |
 | FR-16 | Calls and tokens per run | Done (`usage`) | `app/run/model.py` |
 | FR-17 | "Not checked" section | Done | `NOT_CHECKED`, readiness report |

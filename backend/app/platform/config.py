@@ -7,7 +7,8 @@ MAX_LLM_CALLS = 2
 MAX_LLM_TOKENS = 8000
 
 GROQ_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
-MISTRAL_MODELS = ["mistral-small-latest", "ministral-8b-latest"]
+# Free variants (":free"): no credits needed; 20 requests/minute, 50/day per account.
+OPENROUTER_MODELS = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"]
 
 
 def _origins() -> list[str]:
@@ -18,7 +19,7 @@ def _origins() -> list[str]:
 @dataclass(frozen=True)
 class Settings:
     groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", ""))
-    mistral_api_key: str = field(default_factory=lambda: os.getenv("MISTRAL_API_KEY", ""))
+    openrouter_api_key: str = field(default_factory=lambda: os.getenv("OPENROUTER_API_KEY", ""))
     hmac_secret: str = field(default_factory=lambda: os.getenv("HMAC_SECRET", "dev-only-secret"))
     allowed_origins: list[str] = field(default_factory=_origins)
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "groq"))

@@ -1,5 +1,5 @@
 from app.extract import service
-from app.platform.config import Settings
+from app.platform.config import OPENROUTER_MODELS, Settings
 from app.platform.llm.client import LLMUnavailable
 from app.platform.llm.router import Router
 from app.run.ingest import Section
@@ -87,15 +87,16 @@ def test_regex_skips_projections():
     assert ex.facts == []
 
 
-def test_mistral_provider_uses_mistral_chain_with_backup():
+def test_openrouter_provider_uses_free_models_with_backup():
     fake = FakeTransport(LLMUnavailable("HTTP 429"), {"facts": [GOOD]})
-    router = Router(Settings(llm_provider="mistral", mistral_api_key="m-key"), transport=fake)
+    router = Router(Settings(llm_provider="openrouter", openrouter_api_key="or-key"), transport=fake)
     ex = service.extract(SECTIONS, router)
-    assert [c["model"] for c in fake.calls] == ["mistral-small-latest", "ministral-8b-latest"]
-    assert {c["key"] for c in fake.calls} == {"m-key"}
-    assert ex.mode == "llm" and ex.model == "ministral-8b-latest"
+    assert [c["model"] for c in fake.calls] == OPENROUTER_MODELS
+    assert all(m.endswith(":free") for m in OPENROUTER_MODELS), "runtime must stay on free models"
+    assert {c["key"] for c in fake.calls} == {"or-key"}
+    assert ex.mode == "llm" and ex.model == OPENROUTER_MODELS[1]
 
 
 def test_provider_without_its_key_falls_back_to_regex():
-    assert Router(Settings(llm_provider="mistral", mistral_api_key="", groq_api_key="g")).mode == "regex"
-    assert Router(Settings(llm_provider="groq", groq_api_key="", mistral_api_key="m")).mode == "regex"
+    assert Router(Settings(llm_provider="openrouter", openrouter_api_key="", groq_api_key="g")).mode == "regex"
+    assert Router(Settings(llm_provider="groq", groq_api_key="", openrouter_api_key="o")).mode == "regex"

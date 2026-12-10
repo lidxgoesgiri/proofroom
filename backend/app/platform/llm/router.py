@@ -1,11 +1,11 @@
-"""Fallback chain per provider: primary model, then backup model. Groq (default), Mistral, or Ollama in local mode.
-Regex is the caller's last resort when this raises LLMUnavailable."""
+"""Fallback chain per provider: primary model, then backup model.
+Groq (default), OpenRouter free models, or Ollama in local mode. Regex is the last resort (LLMUnavailable)."""
 
-from app.platform.config import GROQ_MODELS, MISTRAL_MODELS, Settings
+from app.platform.config import GROQ_MODELS, OPENROUTER_MODELS, Settings
 from app.platform.llm.client import Completion, LLMUnavailable, chat
 
 GROQ_URL = "https://api.groq.com/openai/v1"
-MISTRAL_URL = "https://api.mistral.ai/v1"
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
 
 
 class Router:
@@ -22,8 +22,8 @@ class Router:
             return f"{s.ollama_url}/v1", "", [s.ollama_model]
         if self.byok:
             return GROQ_URL, self.byok, GROQ_MODELS
-        if s.llm_provider == "mistral" and s.mistral_api_key:
-            return MISTRAL_URL, s.mistral_api_key, MISTRAL_MODELS
+        if s.llm_provider == "openrouter" and s.openrouter_api_key:
+            return OPENROUTER_URL, s.openrouter_api_key, OPENROUTER_MODELS
         if s.llm_provider == "groq" and s.groq_api_key:
             return GROQ_URL, s.groq_api_key, GROQ_MODELS
         return None

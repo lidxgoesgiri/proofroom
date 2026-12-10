@@ -6,8 +6,8 @@
 | --- | --- | --- | --- | --- |
 | `openai/gpt-oss-20b` | Groq | Copies numeric facts from deck and investor update text into JSON (fact, quote, value as written, month) | Free plan | 1 call, plus 1 retry only when a quote fails verification; capped at 2 calls and 8,000 tokens |
 | `qwen/qwen3.8-27b` | Groq | Backup model, used automatically after a 429 or error | Free plan (separate quota) | Same cap |
-| `mistral-small-latest` | Mistral | Same extraction role when `LLM_PROVIDER=mistral` | Free plan (to confirm on console.mistral.ai) | Same cap |
-| `ministral-8b-latest` | Mistral | Backup model for the Mistral chain | Free plan (to confirm) | Same cap |
+| `google/gemma-4-31b-it:free` | OpenRouter | Same extraction role when `LLM_PROVIDER=openrouter` | Free model variant, open-weight; no credits purchased (50 requests/day) | Same cap |
+| `nvidia/nemotron-3.5-super-vl:free` | OpenRouter | Backup model for the OpenRouter chain | Free model variant, no credits purchased | Same cap |
 | `gpt-oss-20b` | Ollama (local) | Local mode for confidential data rooms | Open-weight | Same cap |
 | none (regex) | Backend code | Fallback extraction when no LLM is reachable | — | 0 |
 
