@@ -1,0 +1,468 @@
+@import "tailwindcss";
+
+/*
+ * Proofroom visual & motion tokens — Audit tie-out workpaper.
+ * No component may hardcode hex colors, durations, or easing curves.
+ */
+:root {
+  color-scheme: light;
+
+  /* Surface & ink palette (WCAG AA/AAA verified) */
+  --color-sheet: #f2f5f0;
+  --color-paper: #ffffff;
+  --color-ink: #18233a;
+  --color-graphite: #56606e;
+  --color-tick: #1f7a4d;
+  --color-redline: #c8323b;
+  --color-highlight: #fbe38e;
+  --color-focus: #2f5bd3;
+  --color-field: #7d8796;
+  --color-rule: #c9d6c3;
+
+  /* Derived surface washes — computed strictly from core tokens */
+  --color-redline-tint: color-mix(in srgb, var(--color-redline) 7%, var(--color-paper));
+  --color-tick-tint: color-mix(in srgb, var(--color-tick) 7%, var(--color-paper));
+  --color-sheet-raised: color-mix(in srgb, var(--color-paper) 65%, var(--color-sheet));
+  --color-ink-subtle: color-mix(in srgb, var(--color-ink) 6%, var(--color-paper));
+
+  /* Modular type scale (1.25 ratio from 16px, rounded: 13, 16, 20, 25, 31, 39, 49, 61 px) */
+  --text-xs: 0.8125rem;   /* 13px */
+  --text-base: 1rem;      /* 16px */
+  --text-md: 1.25rem;     /* 20px */
+  --text-lg: 1.5625rem;   /* 25px */
+  --text-xl: 1.9375rem;   /* 31px */
+  --text-2xl: 2.4375rem;  /* 39px */
+  --text-3xl: 3.0625rem;  /* 49px */
+  --text-4xl: 3.8125rem;  /* 61px */
+
+  /* Motion tokens — productive (app) + expressive (landing) */
+  --dur-micro: 120ms;
+  --dur-ui: 200ms;
+  --dur-panel: 280ms;
+  --dur-exit: 160ms;
+  --dur-hero: 1200ms;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
+
+  --stagger: 40ms;
+  --shift: 8px;
+
+  /* Layout metrics */
+  --header-height: 4rem;
+  --workpaper-max: 75rem; /* 1200px */
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Night ledger palette — every text pair >= 6.0:1, control border >= 4.65:1 */
+  --color-sheet: #111614;
+  --color-paper: #181f1c;
+  --color-ink: #edf2ec;
+  --color-graphite: #a4b0a8;
+  --color-tick: #58c98d;
+  --color-redline: #f2747c;
+  --color-highlight: #544619;
+  --color-focus: #7ca4ff;
+  --color-field: #7c8a82;
+  --color-rule: #2b3530;
+
+  --color-redline-tint: color-mix(in srgb, var(--color-redline) 12%, var(--color-paper));
+  --color-tick-tint: color-mix(in srgb, var(--color-tick) 12%, var(--color-paper));
+  --color-sheet-raised: color-mix(in srgb, var(--color-paper) 75%, var(--color-sheet));
+  --color-ink-subtle: color-mix(in srgb, var(--color-ink) 8%, var(--color-paper));
+}
+
+@theme inline {
+  --color-sheet: var(--color-sheet);
+  --color-paper: var(--color-paper);
+  --color-ink: var(--color-ink);
+  --color-graphite: var(--color-graphite);
+  --color-tick: var(--color-tick);
+  --color-redline: var(--color-redline);
+  --color-highlight: var(--color-highlight);
+  --color-focus: var(--color-focus);
+  --color-field: var(--color-field);
+  --color-rule: var(--color-rule);
+  --color-redline-tint: var(--color-redline-tint);
+  --color-tick-tint: var(--color-tick-tint);
+  --color-sheet-raised: var(--color-sheet-raised);
+  --color-ink-subtle: var(--color-ink-subtle);
+
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+  --font-condensed: var(--font-ibm-plex-sans-condensed), var(--font-ibm-plex-sans), system-ui, sans-serif;
+}
+
+/* Base document styling */
+html {
+  background-color: var(--color-sheet);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  scroll-padding-block-start: calc(var(--header-height) + 1.5rem);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--color-sheet);
+  color: var(--color-ink);
+  overflow-x: clip;
+}
+
+/* Typography primitives */
+.font-display {
+  font-family: var(--font-condensed);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.prose-measure {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+
+::selection {
+  background-color: var(--color-highlight);
+  color: var(--color-ink);
+}
+
+/* Focus ring — instant, never animated, high contrast */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  transition: none;
+}
+
+/* Skip link — first focusable element */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  font-weight: 600;
+  font-size: var(--text-base);
+  border-radius: 4px;
+  transform: translateY(-200%);
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* 12-column audit workpaper grid */
+.workpaper-container {
+  width: 100%;
+  max-width: var(--workpaper-max);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+  .workpaper-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+.workpaper-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .workpaper-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.75rem;
+  }
+}
+
+.workpaper-main {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.workpaper-margin {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .workpaper-main {
+    grid-column: 1 / span 8;
+  }
+
+  .workpaper-margin {
+    grid-column: 9 / span 4;
+    border-inline-start: 1px solid var(--color-rule);
+    padding-inline-start: 1.5rem;
+  }
+}
+
+/* Workpaper tactile paper sheet */
+.workpaper-sheet {
+  background-color: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  border-radius: 6px;
+}
+
+/* Pressable micro-interaction — scale(0.97), 120ms --ease-out */
+.pr-pressable {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) ease,
+    border-color var(--dur-micro) ease,
+    color var(--dur-micro) ease;
+}
+
+.pr-pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pr-hover-ink:hover:not(:disabled) {
+    border-color: var(--color-ink);
+  }
+
+  .pr-hover-surface:hover:not(:disabled) {
+    background-color: var(--color-ink-subtle);
+  }
+}
+
+/* Dropzone transition */
+.pr-dropzone {
+  border: 1.5px dashed var(--color-field);
+  background-color: var(--color-sheet-raised);
+  transition:
+    border-color var(--dur-micro) ease,
+    background-color var(--dur-micro) ease;
+}
+
+.pr-dropzone[data-drag-over="true"] {
+  border-color: var(--color-ink);
+  border-style: solid;
+  background-color: var(--color-paper);
+}
+
+/* Radio option border & dot */
+.pr-option-row {
+  border: 1.5px solid var(--color-field);
+  background-color: var(--color-paper);
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) ease;
+}
+
+.pr-option-row[data-selected="true"] {
+  border-color: var(--color-ink);
+  background-color: var(--color-ink-subtle);
+}
+
+/* Screen enter animation (app/template.tsx) */
+@keyframes pr-screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--shift));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pr-screen-enter {
+  animation: pr-screen-enter var(--dur-panel) var(--ease-out) backwards;
+}
+
+/* Honest reading scan line during wait state — 1.2s linear loop */
+@keyframes pr-scan-line {
+  from {
+    transform: translateY(0%);
+  }
+  to {
+    transform: translateY(680%);
+  }
+}
+
+.pr-scan-bar {
+  animation: pr-scan-line 1200ms linear infinite;
+}
+
+/* Inline validation / impact entrance */
+@keyframes pr-reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pr-reveal-up {
+  animation: pr-reveal-up var(--dur-ui) var(--ease-out) both;
+}
+
+/* Counter vertical roll */
+@keyframes pr-counter-roll {
+  from {
+    opacity: 0;
+    transform: translateY(-45%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pr-counter-roll {
+  display: inline-block;
+  animation: pr-counter-roll var(--dur-ui) var(--ease-out) both;
+}
+
+/* Toast enter / exit */
+.pr-toast {
+  transition:
+    transform var(--dur-ui) var(--ease-out),
+    opacity var(--dur-ui) var(--ease-out);
+}
+
+.pr-toast[data-state="closing"] {
+  transition:
+    transform var(--dur-exit) var(--ease-out),
+    opacity var(--dur-exit) var(--ease-out);
+  transform: translateY(100%);
+  opacity: 0;
+}
+
+/* Padlock shackle transition */
+.pr-padlock-shackle {
+  transform-box: fill-box;
+  transform-origin: 82% 85%;
+  transition: transform var(--dur-ui) var(--ease-out);
+}
+
+.pr-padlock-shackle[data-unlocked="true"] {
+  transform: translateY(-2.5px) rotate(18deg);
+}
+
+/* Active stepper indicator */
+.pr-stepper-indicator {
+  transition:
+    transform var(--dur-ui) var(--ease-in-out),
+    width var(--dur-ui) var(--ease-in-out);
+}
+
+.pr-switch-thumb {
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.pr-border-transition {
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+
+/* Reduced motion — system preference OR footer toggle */
+@media (prefers-reduced-motion: reduce) {
+  .pr-pressable,
+  .pr-dropzone,
+  .pr-option-row,
+  .pr-toast,
+  .pr-padlock-shackle,
+  .pr-stepper-indicator,
+  .pr-switch-thumb,
+  .pr-border-transition {
+    transition-duration: 0ms !important;
+  }
+
+  .pr-pressable:active:not(:disabled) {
+    transform: none !important;
+  }
+
+  .pr-screen-enter,
+  .pr-reveal-up,
+  .pr-counter-roll,
+  .pr-scan-bar {
+    animation: none !important;
+  }
+}
+
+html[data-motion="reduced"] .pr-pressable,
+html[data-motion="reduced"] .pr-dropzone,
+html[data-motion="reduced"] .pr-option-row,
+html[data-motion="reduced"] .pr-toast,
+html[data-motion="reduced"] .pr-padlock-shackle,
+html[data-motion="reduced"] .pr-stepper-indicator,
+html[data-motion="reduced"] .pr-switch-thumb,
+html[data-motion="reduced"] .pr-border-transition {
+  transition-duration: 0ms !important;
+}
+
+html[data-motion="reduced"] .pr-pressable:active:not(:disabled) {
+  transform: none !important;
+}
+
+html[data-motion="reduced"] .pr-screen-enter,
+html[data-motion="reduced"] .pr-reveal-up,
+html[data-motion="reduced"] .pr-counter-roll,
+html[data-motion="reduced"] .pr-scan-bar {
+  animation: none !important;
+}
+
+/* Print stylesheet — crisp audit workpaper for browser Print -> Save PDF (FR-12) */
+@media print {
+  :root,
+  [data-theme="dark"] {
+    --color-sheet: #ffffff;
+    --color-paper: #ffffff;
+    --color-ink: #18233a;
+    --color-graphite: #56606e;
+    --color-tick: #1f7a4d;
+    --color-redline: #c8323b;
+    --color-rule: #c9d6c3;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #18233a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .workpaper-grid {
+    display: block !important;
+  }
+
+  .workpaper-margin {
+    border-inline-start: none !important;
+    padding-inline-start: 0 !important;
+    margin-top: 1.5rem;
+    page-break-inside: avoid;
+  }
+
+  .workpaper-sheet {
+    border: 1px solid #c9d6c3 !important;
+    box-shadow: none !important;
+  }
+}
