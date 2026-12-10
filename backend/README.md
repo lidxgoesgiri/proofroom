@@ -92,5 +92,7 @@ uv run python cmd/eval.py --disable RUNWAY   # control: must FAIL
 | B (clean) | Same company, every number consistent |
 | C (French) | "42 000 €", "8,0 %", "octobre 2026", 6 planted contradictions |
 
-Current result in regex mode: recall 100% on every rule, precision 100%, 0 false alarms on B. These data rooms
+Results (10 Dec 2026): regex mode and LLM mode (OpenRouter `nvidia/nemotron-3.5-super-vl:free`) both reach recall
+100% on every rule, precision 100% and 0 false alarms on B. In LLM mode all 105 quotes were found verbatim; each run
+used 1 call and at most 4,806 tokens. These data rooms
 were written by the same team that wrote the extractor, so this measures regressions, not real-world accuracy.

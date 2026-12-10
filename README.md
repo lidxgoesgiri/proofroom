@@ -46,7 +46,7 @@ flowchart LR
     G -- yes --> RP[fact sheet, readiness report, fix list, decision log]
   end
   X -- deck + updates text only --> GQ[Groq free plan: gpt-oss-20b, backup qwen3.8-27b]
-  X -. LLM_PROVIDER=openrouter .-> OR[OpenRouter free models: gemma-4-31b-it, backup nemotron-3.5-super-vl]
+  X -. LLM_PROVIDER=openrouter .-> OR[OpenRouter free models: nemotron-3.5-super-vl, backup gemma-4-31b-it]
   X -. local mode .-> OL[Ollama gpt-oss-20b]
   S -- signed RunResult --> B
   B -- run + decisions --> E
