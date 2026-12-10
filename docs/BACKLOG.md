@@ -1,26 +1,53 @@
 # Backlog
 
-Status of the PRD requirements. Backend scope only for now.
+Status of the product and UI/UX PRD requirements.
 
 | ID | Requirement | Status | Where |
 | --- | --- | --- | --- |
-| FR-01 | Upload four inputs (CSV, CSV, Markdown or text PDF, Markdown) | Done (backend) | `app/run/handler.py`, `app/run/ingest.py` |
-| FR-02 | Demo data | Done (backend): `GET /api/v1/demo`, cached extraction | `app/demo/` |
-| FR-03 | Downloadable templates | Partly: demo files double as templates; frontend download link pending | `app/demo/data/` |
-| FR-04 | LLM extraction to JSON | Done | `app/extract/service.py`, `prompt.md` |
-| FR-05 | Verbatim quote check, one retry | Done | `app/extract/quotes.py` |
-| FR-06 | Normalize units, French formats, periods | Done | `app/normalize/` |
-| FR-07 | Matching rules with tolerance and severity | Done (9 rules) | `app/reconcile/rules.py` |
-| FR-08 | Review screen | Backend data ready (options, quotes, locations, no default); UI pending | — |
-| FR-09 | Choose, enter, definition difference; evidence required | Done (backend) | `app/checkpoint/` |
-| FR-10 | Impact preview | Done | `POST /api/v1/runs/preview`, `app/reconcile/impact.py` |
-| FR-11 | Export gate, HTTP 422 | Done | `app/checkpoint/service.py` |
-| FR-12 | Fact sheet, readiness report, fix list, decision log (MD + JSON) | Done; PDF via browser print pending UI | `app/report/service.py` |
+| FR-01 | Upload four inputs (CSV, CSV, Markdown or text PDF, Markdown) | Done | `backend/app/run/handler.py`, `frontend/src/features/landing/start-panel.tsx` |
+| FR-02 | Demo data | Done (`GET /api/v1/demo`, cached extraction, Try the demo button) | `backend/app/demo/`, `frontend/src/features/landing/landing-page.tsx` |
+| FR-03 | Downloadable templates | Done | `backend/app/demo/data/`, `frontend/src/features/landing/start-panel.tsx` |
+| FR-04 | LLM extraction to JSON | Done | `backend/app/extract/service.py`, `prompt.md` |
+| FR-05 | Verbatim quote check, one retry | Done | `backend/app/extract/quotes.py` |
+| FR-06 | Normalize units, French formats, periods | Done | `backend/app/normalize/` |
+| FR-07 | Matching rules with tolerance and severity | Done (9 rules) | `backend/app/reconcile/rules.py` |
+| FR-08 | Review screen | Done (side-by-side options, verbatim quotes, no default, facts ledger) | `frontend/src/features/review/` |
+| FR-09 | Choose, enter, definition difference; evidence required | Done | `backend/app/checkpoint/`, `frontend/src/features/review/conflict-card.tsx` |
+| FR-10 | Impact preview | Done | `POST /api/v1/runs/preview`, `frontend/src/features/review/conflict-card.tsx` |
+| FR-11 | Export gate, HTTP 422 | Done | `backend/app/checkpoint/service.py`, `frontend/src/features/review/export-gate.tsx` |
+| FR-12 | Fact sheet, readiness report, fix list, decision log (MD, CSV, JSON, Print PDF) | Done | `backend/app/report/service.py`, `frontend/src/features/report/report-workspace.tsx` |
 | FR-13 | Public due diligence checklist | Dropped for the MVP: Proofroom only receives four files, so a completeness check would repeat the *Not checked* list. Revisit if uploads widen. | — |
-| FR-14 | Fallback chain Groq (or OpenRouter free models), backup model, regex; Ollama local | Done | `app/platform/llm/` |
-| FR-15 | Bring your own Groq key, never stored | Done (`X-Groq-Key`) | `app/run/handler.py` |
-| FR-16 | Calls and tokens per run | Done (`usage`) | `app/run/model.py` |
-| FR-17 | "Not checked" section | Done | `NOT_CHECKED`, readiness report |
+| FR-14 | Fallback chain Groq (or OpenRouter free models), backup model, regex; Ollama local | Done | `backend/app/platform/llm/` |
+| FR-15 | Bring your own Groq key, never stored | Done (`X-Groq-Key`) | `backend/app/run/handler.py`, `frontend/src/features/landing/start-panel.tsx` |
+| FR-16 | Calls and tokens per run | Done (`usage`) | `backend/app/run/model.py`, `frontend/src/components/app-header.tsx` |
+| FR-17 | "Not checked" section | Done | `NOT_CHECKED`, readiness report, `/review`, `/report` |
+
+## UI/UX requirements
+
+| ID | Requirement | Status | Verification |
+| --- | --- | --- | --- |
+| UI-01 | Landing with 5 pinned and scrubbed desktop scenes (640vh) | Done | `frontend/e2e/motion.spec.ts` |
+| UI-02 | Persistent *Try the demo* header button across landing | Done | `frontend/e2e/motion.spec.ts` |
+| UI-03 | Reduced motion from system preference and footer toggle | Done | `frontend/e2e/motion.spec.ts` |
+| UI-04 | Mobile layout (≤ 767 px) stacked with no pin | Done | `frontend/e2e/motion.spec.ts` (390 × 844) |
+| UI-05 | Keyboard skip link and progress rail (`Read`, `Check`, `Decide`) | Done | `frontend/e2e/motion.spec.ts` |
+| UI-06 | Unselected decision radios and mandatory evidence before Decide | Done | `frontend/src/features/review/conflict-card.test.tsx` |
+| UI-07 | Export gate padlock, rolling counter, and 422 `problem+json` display | Done | `frontend/e2e/motion.spec.ts` |
+| UI-08 | Honest waiting panel with live elapsed timer, no fake stages | Done | `frontend/src/features/landing/start-panel.test.tsx` |
+| UI-09 | Centralized color and motion tokens | Done | `frontend/src/app/globals.css`, `frontend/src/lib/motion/tokens.ts` |
+| UI-10 | Lighthouse mobile: Performance ≥ 90 on `/`, Accessibility ≥ 95 on all screens | Done | [`docs/lighthouse.md`](lighthouse.md) (Perf 93/100/93, A11y 100/100/100) |
+| UI-11 | GSAP Flip for chip-to-ledger transition and conflict card reorder | Done | `scene-check.tsx`, `review-workspace.tsx` |
+| UI-12 | Lenis smooth scroll on `/` only, synced with ScrollTrigger | Done | `frontend/src/lib/motion/lenis.tsx` |
+| UI-13 | WCAG-verified dark ledger mode | Done | `frontend/src/app/globals.css`, `site-footer.tsx` |
+| UI-14 | Comprehension test with 3 external testers (~30s scroll target) | Pending external pilot | Manual stopwatch + question session |
+
+## Test results (frontend)
+
+- `npm run typecheck` (`tsc --noEmit`): 0 errors.
+- `npm run lint` (`eslint`): 0 errors, 0 warnings.
+- `npm test` (Vitest): 7 passed across `conflict-card.test.tsx` and `start-panel.test.tsx`.
+- `npm run test:e2e` (Playwright): 6 passed (desktop scroll + sticky CTA, system reduced motion, footer toggle, mobile 390 × 844, keyboard skip link & rail, export gate 422 + export).
+- Live full-stack verification against local FastAPI backend: demo run loaded 115 facts and 22 conflicts (10 critical), resolved all 10 critical conflicts via UI, exported via `POST /api/v1/exports` to `/report` with 0 console errors.
 
 ## Test results (backend)
 

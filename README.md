@@ -22,9 +22,9 @@ Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agent
 | Part | State |
 | --- | --- |
 | Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set |
+| Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), checkpoint review (`/review`), export report (`/report`), Vitest + Playwright e2e |
 | API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
-| CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval |
-| Frontend | Not built yet |
+| CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval, frontend typecheck/lint/test/build |
 
 ## Architecture
 
@@ -85,12 +85,35 @@ cd ../api && npm ci && npm run lint
 See [backend/README.md](backend/README.md) for the API walk-through and [docs/](docs/) for the submission
 sections.
 
+## Run the frontend locally
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local    # defaults NEXT_PUBLIC_API_URL to http://127.0.0.1:8000
+npm run dev
+```
+
+Open `http://localhost:3000`. Requests to `/api/v1/*` are proxied to the local FastAPI backend via `frontend/next.config.ts`.
+
+Frontend checks:
+
+```bash
+cd frontend
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:e2e              # Playwright desktop + mobile + reduced-motion checks
+```
+
 ## Repository layout
 
 ```text
 api/        OpenAPI 3.1 contract and lint config (source of truth)
 backend/    FastAPI app, demo data, eval data rooms, tests
-docs/       Backlog and Devpost submission sections
+docs/       Backlog, Lighthouse audit, and Devpost submission sections
+frontend/   Next.js App Router UI, GSAP ScrollTrigger/Flip/SplitText, Lenis, tests
 ```
 
 ## Limits

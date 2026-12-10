@@ -1,0 +1,223 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
+import { ConflictCard } from "@/features/review/conflict-card";
+import type { Conflict, RunResult } from "@/lib/api/types";
+
+vi.mock("@/lib/api/client", () => ({
+  previewDecision: vi.fn().mockResolvedValue({
+    resolved_value: 504000,
+    affected_facts: [],
+    documents_to_fix: [
+      {
+        doc: "deck.md",
+        location: "Slide 3",
+        fact: "arr",
+        current: 380000,
+        should_be: 504000,
+        note: "Replace €380,000 with €504,000",
+        conflict_id: "C-06",
+      },
+    ],
+  }),
+}));
+
+const mockConflict: Conflict = {
+  id: "C-06",
+  rule: "ARR_VS_MRR",
+  severity: "critical",
+  fact: "arr",
+  unit: "EUR/year",
+  as_of: "2026-10",
+  facts: ["deck.md#slide-3:arr", "updates/2026-10.md#line-5:arr"],
+  options: [
+    {
+      fact_id: "deck.md#slide-3:arr",
+      doc: "deck.md",
+      location: "Slide 3",
+      quote: "€380k ARR",
+      value: 380000,
+      derived: false,
+      formula: null,
+    },
+    {
+      fact_id: "updates/2026-10.md#line-5:arr",
+      doc: "updates/2026-10.md",
+      location: "Line 5",
+      quote: "ARR run-rate €504k",
+      value: 504000,
+      derived: false,
+      formula: null,
+    },
+  ],
+  detail: "€380,000 (deck.md, Slide 3) vs €504,000 (updates/2026-10.md, Line 5)",
+};
+
+const mockRun: RunResult = {
+  run_id: "run_test01",
+  facts: [],
+  conflicts: [mockConflict],
+  not_checked: ["Bank statements"],
+  usage: {
+    mode: "cache",
+    model: null,
+    llm_calls: 0,
+    tokens: 0,
+    quotes_checked: 2,
+    quotes_rejected: 0,
+    duration_ms: 12,
+  },
+  signature: "sig_test",
+};
+
+function setupMatchMedia() {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
+describe("ConflictCard human checkpoint (UI-06)", () => {
+  beforeEach(() => {
+    setupMatchMedia();
+  });
+
+  it("renders with zero preselected radio options", () => {
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.length).toBeGreaterThanOrEqual(4);
+    for (const radio of radios) {
+      expect(radio.checked).toBe(false);
+    }
+    // Critical conflicts must not offer a defer option
+    expect(screen.queryByText(/Defer this warning/i)).not.toBeInTheDocument();
+  });
+
+  it("requires supporting evidence before deciding and focuses the evidence input", async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={onDecide}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    const radios = screen.getAllByRole("radio");
+    await user.click(radios[1]); // Select €504,000 option
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+
+    expect(onDecide).not.toHaveBeenCalled();
+    expect(screen.getByText("Add evidence to decide.")).toBeInTheDocument();
+
+    const evidenceInput = screen.getByLabelText(/Supporting evidence/i);
+    expect(evidenceInput).toHaveAttribute("aria-invalid", "true");
+    expect(evidenceInput).toHaveFocus();
+  });
+
+  it("submits a complete decision once an option and evidence are provided", async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={onDecide}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    const radios = screen.getAllByRole("radio");
+    await user.click(radios[1]);
+
+    const evidenceInput = screen.getByLabelText(/Supporting evidence/i);
+    await user.type(evidenceInput, "Stripe billing export, Oct 2026");
+
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+
+    expect(onDecide).toHaveBeenCalledTimes(1);
+    expect(onDecide.mock.calls[0][0]).toMatchObject({
+      conflict_id: "C-06",
+      type: "choose_value",
+      chosen_fact: "updates/2026-10.md#line-5:arr",
+      value: 504000,
+      evidence: {
+        document: "Stripe billing export, Oct 2026",
+        kind: "accounting",
+      },
+    });
+  });
+
+  it("allows deferring a warning only with a written reason", async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    const warningConflict: Conflict = {
+      ...mockConflict,
+      id: "C-12",
+      rule: "STALE_FACT",
+      severity: "warning",
+    };
+
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={warningConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={onDecide}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getByLabelText(/Defer this warning/i));
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+    expect(onDecide).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Add a written reason to defer this warning/i),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText(/Reason for deferring/i),
+      "Deck update scheduled after board call",
+    );
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+    expect(onDecide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conflict_id: "C-12",
+        type: "defer",
+        reason: "Deck update scheduled after board call",
+        evidence: null,
+      }),
+    );
+  });
+});
