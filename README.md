@@ -9,7 +9,7 @@ contradiction has a decision.
 
 | Step | Done by | What the founder decides |
 | --- | --- | --- |
-| Read numbers from deck and updates | LLM (free Groq plan or Mistral), regex fallback | — |
+| Read numbers from deck and updates | LLM (Groq free plan or OpenRouter free models), regex fallback | — |
 | Read cap table and financial model | Code (CSV) | — |
 | Normalize units, match documents, recompute derived numbers | Code (9 deterministic rules) | — |
 | Set the correct number | — | Value, definition and evidence |
@@ -46,7 +46,7 @@ flowchart LR
     G -- yes --> RP[fact sheet, readiness report, fix list, decision log]
   end
   X -- deck + updates text only --> GQ[Groq free plan: gpt-oss-20b, backup qwen3.8-27b]
-  X -. LLM_PROVIDER=mistral .-> MI[Mistral: mistral-small, backup ministral-8b]
+  X -. LLM_PROVIDER=openrouter .-> OR[OpenRouter free models: gemma-4-31b-it, backup nemotron-3.5-super-vl]
   X -. local mode .-> OL[Ollama gpt-oss-20b]
   S -- signed RunResult --> B
   B -- run + decisions --> E

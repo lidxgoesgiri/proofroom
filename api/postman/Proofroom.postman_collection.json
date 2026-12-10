@@ -176,7 +176,7 @@
           "request": {
             "name": "Read documents and list contradicting numbers",
             "description": {
-              "content": "At most 2 LLM calls and 8,000 tokens per run (Groq, Mistral or local Ollama). Quota errors fall back to the backup model, then to regex extraction; the mode used is in usage.mode.",
+              "content": "At most 2 LLM calls and 8,000 tokens per run (Groq, OpenRouter free models or local Ollama). Quota errors fall back to the backup model, then to regex extraction; the mode used is in usage.mode.",
               "type": "text/plain"
             },
             "url": {

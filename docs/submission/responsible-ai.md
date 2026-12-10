@@ -10,8 +10,8 @@
 - No database, no file storage, no content analytics. Files are processed in memory.
 - Only deck and update text is sent to the LLM. Cap table and financial model stay in the backend.
 - A bring-your-own Groq key (`X-Groq-Key`) is used for one request and never logged or stored.
-- Groq does not retain inference data by default; enable Zero Data Retention in Groq Data Controls. Mistral (Paris) is an alternative provider; check on console.mistral.ai whether the free plan may use
-  requests for training and opt out if it does. For confidential
+- Groq does not retain inference data by default; enable Zero Data Retention in Groq Data Controls. OpenRouter free models are an alternative provider. Their upstream providers may log or train on
+  prompts (OpenRouter privacy settings decide which providers are allowed); prefer Groq or Ollama for real data rooms. For confidential
   data rooms, run in local mode with Ollama so no text leaves the machine.
 
 ## Reliability safeguards

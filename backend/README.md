@@ -8,10 +8,10 @@ Vercel picks up `app/main.py` and installs `requirements.txt`.
 | Variable | Purpose |
 | --- | --- |
 | `GROQ_API_KEY` | Groq free plan key ([console.groq.com/keys](https://console.groq.com/keys)). |
-| `MISTRAL_API_KEY` | Mistral key ([console.mistral.ai](https://console.mistral.ai/)), used when `LLM_PROVIDER=mistral`. |
+| `OPENROUTER_API_KEY` | OpenRouter key ([openrouter.ai/settings/keys](https://openrouter.ai/settings/keys)), used when `LLM_PROVIDER=openrouter`. Only `:free` models are called (20 requests/minute, 50/day without purchased credits). |
 | `HMAC_SECRET` | Signs run results. Required on Vercel (32+ random characters); the app refuses to start without it. |
 | `ALLOWED_ORIGINS` | Comma-separated frontend origins for CORS. |
-| `LLM_PROVIDER` | `groq` (default), `mistral`, `ollama` for local mode, `none` to force regex. Without the matching key, extraction runs in regex mode. |
+| `LLM_PROVIDER` | `groq` (default), `openrouter`, `ollama` for local mode, `none` to force regex. Without the matching key, extraction runs in regex mode. |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Local mode for confidential data rooms (default `gpt-oss:20b`). |
 
 ## Endpoints
