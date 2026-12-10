@@ -7,10 +7,11 @@ Vercel picks up `app/main.py` and installs `requirements.txt`.
 
 | Variable | Purpose |
 | --- | --- |
-| `GROQ_API_KEY` | Groq free plan key. Empty means regex-only extraction. |
+| `GROQ_API_KEY` | Groq free plan key ([console.groq.com/keys](https://console.groq.com/keys)). |
+| `MISTRAL_API_KEY` | Mistral key ([console.mistral.ai](https://console.mistral.ai/)), used when `LLM_PROVIDER=mistral`. |
 | `HMAC_SECRET` | Signs run results. Required on Vercel (32+ random characters); the app refuses to start without it. |
 | `ALLOWED_ORIGINS` | Comma-separated frontend origins for CORS. |
-| `LLM_PROVIDER` | `groq` (default), `ollama` for local mode, `none` to force regex. |
+| `LLM_PROVIDER` | `groq` (default), `mistral`, `ollama` for local mode, `none` to force regex. Without the matching key, extraction runs in regex mode. |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Local mode for confidential data rooms (default `gpt-oss:20b`). |
 
 ## Endpoints
@@ -81,7 +82,7 @@ The demo files in `app/demo/data/` double as templates.
 
 ```bash
 uv run python cmd/eval.py              # regex mode, what CI runs
-uv run python cmd/eval.py --llm        # with GROQ_API_KEY set
+uv run --env-file .env python cmd/eval.py --llm   # LLM_PROVIDER and its key in .env
 uv run python cmd/eval.py --disable RUNWAY   # control: must FAIL
 ```
 

@@ -85,3 +85,17 @@ def test_regex_skips_projections():
     s = [Section("deck.md", "Slide 9", "We aim to reach €100k MRR by the end of 2027.")]
     ex = service.extract(s, Router(Settings(llm_provider="none")))
     assert ex.facts == []
+
+
+def test_mistral_provider_uses_mistral_chain_with_backup():
+    fake = FakeTransport(LLMUnavailable("HTTP 429"), {"facts": [GOOD]})
+    router = Router(Settings(llm_provider="mistral", mistral_api_key="m-key"), transport=fake)
+    ex = service.extract(SECTIONS, router)
+    assert [c["model"] for c in fake.calls] == ["mistral-small-latest", "ministral-8b-latest"]
+    assert {c["key"] for c in fake.calls} == {"m-key"}
+    assert ex.mode == "llm" and ex.model == "ministral-8b-latest"
+
+
+def test_provider_without_its_key_falls_back_to_regex():
+    assert Router(Settings(llm_provider="mistral", mistral_api_key="", groq_api_key="g")).mode == "regex"
+    assert Router(Settings(llm_provider="groq", groq_api_key="", mistral_api_key="m")).mode == "regex"

@@ -1,4 +1,4 @@
-"""Minimal OpenAI-compatible chat client. Groq and Ollama both speak this protocol."""
+"""Minimal OpenAI-compatible chat client. Groq, Mistral and Ollama all speak this protocol."""
 
 from dataclasses import dataclass
 

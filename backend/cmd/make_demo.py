@@ -1,6 +1,6 @@
 """Rebuild the demo extraction cache so the demo keeps working when the free LLM quota is gone.
 
-    python cmd/make_demo.py          # uses the configured chain (Groq if GROQ_API_KEY is set, else regex)
+    python cmd/make_demo.py          # uses the configured chain (LLM_PROVIDER with its key, else regex)
 """
 
 import json
