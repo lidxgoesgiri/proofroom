@@ -1,0 +1,88 @@
+"""You decide: the backend gate. Export stays locked until every critical conflict has a decision and evidence."""
+
+from app.checkpoint.model import Decision, ExportResult, PreviewRequest, PreviewResult
+from app.platform.apperr import ProblemError
+from app.platform.signing import verify
+from app.reconcile import impact
+from app.reconcile.engine import reconcile
+from app.report import service as report
+from app.run.model import Conflict, RunResult
+
+
+def trusted_conflicts(run: RunResult, secret: str) -> list[Conflict]:
+    """Reject tampered payloads, then recompute matching from the signed facts instead of trusting the client."""
+    if not verify(run.model_dump(mode="json"), secret):
+        raise ProblemError(400, "invalid-signature", "Invalid run signature",
+                           "The run payload was modified or signed by another server. Start a new run.")
+    return reconcile(run.facts)
+
+
+def resolved_value(conflict: Conflict, d: Decision) -> float | None:
+    """The value a decision settles on, or None (definition difference, defer, invalid choice)."""
+    if d.type == "choose_value":
+        matches = [o for o in conflict.options if o.fact_id == d.chosen_fact]
+        if d.value is not None:
+            matches = [o for o in matches if abs(o.value - d.value) < 1e-6] or matches
+        return matches[0].value if matches else None
+    if d.type == "enter_value":
+        return d.value
+    return None
+
+
+def problems(conflict: Conflict, d: Decision) -> list[str]:
+    out = []
+    if d.type == "choose_value" and resolved_value(conflict, d) is None:
+        out.append("chosen_fact is not one of the values on this card")
+    if d.type == "enter_value" and d.value is None:
+        out.append("value is required")
+    if d.type == "definition_difference":
+        defs = {k: v for k, v in (d.definitions or {}).items() if v and v.strip()}
+        if len(defs) < 2:
+            out.append("write a definition for at least two of the values")
+    if d.type == "defer":
+        if conflict.severity == "critical":
+            out.append("critical conflicts cannot be deferred")
+        if not (d.reason and d.reason.strip()):
+            out.append("a written reason is required to defer")
+    return out
+
+
+def has_evidence(d: Decision) -> bool:
+    return d.type == "defer" or (d.evidence is not None and bool(d.evidence.document.strip()))
+
+
+def gate(conflicts: list[Conflict], decisions: list[Decision]) -> dict[str, Decision]:
+    by_id = {c.id: c for c in conflicts}
+    unknown = sorted({d.conflict_id for d in decisions} - by_id.keys())
+    if unknown:
+        raise ProblemError(400, "unknown-conflict", "Unknown conflict",
+                           "Some decisions refer to conflicts that are not in this run.", unknown=unknown)
+    latest = {d.conflict_id: d for d in decisions}  # last decision per conflict wins
+    invalid = [{"conflict_id": cid, "messages": p} for cid, d in latest.items() if (p := problems(by_id[cid], d))]
+    bad = {i["conflict_id"] for i in invalid}
+    undecided = [c.id for c in conflicts if c.severity == "critical" and (c.id not in latest or c.id in bad)]
+    missing = [cid for cid, d in latest.items() if cid not in bad and not has_evidence(d)]
+    if undecided or missing or invalid:
+        left = len(set(undecided) | set(missing))
+        raise ProblemError(422, "checkpoint-incomplete", "Checkpoint incomplete",
+                           f"Decide all critical conflicts and add evidence before export ({left} left).",
+                           undecided_critical=undecided, missing_evidence=missing, invalid_decisions=invalid)
+    return latest
+
+
+def preview(req: PreviewRequest, secret: str) -> PreviewResult:
+    conflicts = trusted_conflicts(req.run, secret)
+    conflict = next((c for c in conflicts if c.id == req.decision.conflict_id), None)
+    if conflict is None:
+        raise ProblemError(400, "unknown-conflict", "Unknown conflict", "This conflict is not in the run.",
+                           unknown=[req.decision.conflict_id])
+    value = resolved_value(conflict, req.decision)
+    derived = impact.derived_facts(req.run.facts, conflict.fact, conflict.as_of, value) if value is not None else []
+    return PreviewResult(resolved_value=value, affected_facts=derived,
+                         documents_to_fix=impact.documents_to_fix(req.run.facts, conflict, value, derived))
+
+
+def export(run: RunResult, decisions: list[Decision], secret: str) -> ExportResult:
+    conflicts = trusted_conflicts(run, secret)
+    accepted = gate(conflicts, decisions)
+    return report.build(run, conflicts, accepted)

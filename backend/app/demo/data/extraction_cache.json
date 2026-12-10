@@ -1,0 +1,566 @@
+{
+ "digest": "43d3bd71534937de8c00fa355eab86ec500194abdfe9f72409c503b83e14ba6c",
+ "mode": "regex",
+ "model": null,
+ "facts": [
+  {
+   "id": "deck.md#slide-3:mrr",
+   "fact": "mrr",
+   "value": 42000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 3",
+    "quote": "€42k MRR"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-3:arr",
+   "fact": "arr",
+   "value": 380000.0,
+   "unit": "EUR/year",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 3",
+    "quote": "€380k ARR"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-3:paying_customers",
+   "fact": "paying_customers",
+   "value": 98.0,
+   "unit": "customers",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 3",
+    "quote": "98 paying customers"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-3:growth_mom",
+   "fact": "growth_mom",
+   "value": 8.0,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 3",
+    "quote": "8% MoM"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-4:arpa",
+   "fact": "arpa",
+   "value": 416.0,
+   "unit": "EUR/month",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 4",
+    "quote": "ARPA €416"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-5:headcount",
+   "fact": "headcount",
+   "value": 15.0,
+   "unit": "people",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 5",
+    "quote": "15 people"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-6:cash",
+   "fact": "cash",
+   "value": 653000.0,
+   "unit": "EUR",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 6",
+    "quote": "in the bank: €653k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-6:net_burn",
+   "fact": "net_burn",
+   "value": 60000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 6",
+    "quote": "Net burn: €60k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-6:runway_months",
+   "fact": "runway_months",
+   "value": 14.0,
+   "unit": "months",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 6",
+    "quote": "Runway: 14 months"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-7:pre_money",
+   "fact": "pre_money",
+   "value": 8000000.0,
+   "unit": "EUR",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 7",
+    "quote": "€8M pre-money"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-7:round_size",
+   "fact": "round_size",
+   "value": 1500000.0,
+   "unit": "EUR",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 7",
+    "quote": "Raising €1.5M"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-7:founder_ownership",
+   "fact": "founder_ownership",
+   "value": 66.7,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 7",
+    "quote": "Founders own 66.7%"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-7:option_pool",
+   "fact": "option_pool",
+   "value": 12.0,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 7",
+    "quote": "12% option pool"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "deck.md#slide-8:mrr",
+   "fact": "mrr",
+   "value": 36300.0,
+   "unit": "EUR/month",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 8",
+    "quote": "MRR of €36.3k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-6:growth_mom",
+   "fact": "growth_mom",
+   "value": 7.2,
+   "unit": "%",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 6",
+    "quote": "7.2% MoM"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-6:mrr",
+   "fact": "mrr",
+   "value": 38900.0,
+   "unit": "EUR/month",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 6",
+    "quote": "MRR reached €38,900"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-7:revenue",
+   "fact": "revenue",
+   "value": 41000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 7",
+    "quote": "Revenue for September: €41,000"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-8:paying_customers",
+   "fact": "paying_customers",
+   "value": 95.0,
+   "unit": "customers",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 8",
+    "quote": "95 paying customers"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-9:arpa",
+   "fact": "arpa",
+   "value": 480.0,
+   "unit": "EUR/month",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 9",
+    "quote": "ARPA €480"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-10:net_burn",
+   "fact": "net_burn",
+   "value": 59000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 10",
+    "quote": "net burn €59k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-10:cash",
+   "fact": "cash",
+   "value": 712000.0,
+   "unit": "EUR",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 10",
+    "quote": "Cash: €712k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-11:runway_months",
+   "fact": "runway_months",
+   "value": 12.0,
+   "unit": "months",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 11",
+    "quote": "Runway: 12 months"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-09.md#line-12:headcount",
+   "fact": "headcount",
+   "value": 13.0,
+   "unit": "people",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 12",
+    "quote": "Headcount: 13"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-4:mrr",
+   "fact": "mrr",
+   "value": 42000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 4",
+    "quote": "MRR: 42 000 €"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-5:arr",
+   "fact": "arr",
+   "value": 504000.0,
+   "unit": "EUR/year",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 5",
+    "quote": "run-rate €504k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-6:growth_mom",
+   "fact": "growth_mom",
+   "value": 12.0,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 6",
+    "quote": "12% MoM"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-7:paying_customers",
+   "fact": "paying_customers",
+   "value": 101.0,
+   "unit": "customers",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 7",
+    "quote": "Paying customers: 101"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-8:net_burn",
+   "fact": "net_burn",
+   "value": 62000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 8",
+    "quote": "net burn €62k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-8:cash",
+   "fact": "cash",
+   "value": 653000.0,
+   "unit": "EUR",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 8",
+    "quote": "Cash €653k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-9:runway_months",
+   "fact": "runway_months",
+   "value": 11.0,
+   "unit": "months",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 9",
+    "quote": "Runway ~11 months"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-10.md#line-10:headcount",
+   "fact": "headcount",
+   "value": 14.0,
+   "unit": "people",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 10",
+    "quote": "Headcount: 14"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-4:mrr",
+   "fact": "mrr",
+   "value": 44500.0,
+   "unit": "EUR/month",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 4",
+    "quote": "MRR €44.5k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-4:growth_mom",
+   "fact": "growth_mom",
+   "value": 6.0,
+   "unit": "%",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 4",
+    "quote": "6% MoM"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-5:arr",
+   "fact": "arr",
+   "value": 534000.0,
+   "unit": "EUR/year",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 5",
+    "quote": "ARR €534k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-6:revenue",
+   "fact": "revenue",
+   "value": 46800.0,
+   "unit": "EUR/month",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 6",
+    "quote": "Revenue: €46,800"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-7:paying_customers",
+   "fact": "paying_customers",
+   "value": 106.0,
+   "unit": "customers",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 7",
+    "quote": "106 paying customers"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-7:arpa",
+   "fact": "arpa",
+   "value": 420.0,
+   "unit": "EUR/month",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 7",
+    "quote": "ARPA €420"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-8:net_burn",
+   "fact": "net_burn",
+   "value": 61000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 8",
+    "quote": "net burn €61k"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-8:cash",
+   "fact": "cash",
+   "value": 593000.0,
+   "unit": "EUR",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 8",
+    "quote": "Cash 593 k€"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-9:runway_months",
+   "fact": "runway_months",
+   "value": 10.0,
+   "unit": "months",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 9",
+    "quote": "Runway: 10 months"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-10:headcount",
+   "fact": "headcount",
+   "value": 14.0,
+   "unit": "people",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 10",
+    "quote": "Headcount: 14"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-13:founder_ownership",
+   "fact": "founder_ownership",
+   "value": 68.0,
+   "unit": "%",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 13",
+    "quote": "Founders hold 68%"
+   },
+   "extracted_by": "regex"
+  },
+  {
+   "id": "updates/2026-11.md#line-13:option_pool",
+   "fact": "option_pool",
+   "value": 10.0,
+   "unit": "%",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 13",
+    "quote": "Option pool 10%"
+   },
+   "extracted_by": "regex"
+  }
+ ]
+}

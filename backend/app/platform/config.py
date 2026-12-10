@@ -1,0 +1,35 @@
+import os
+from dataclasses import dataclass, field
+
+VERSION = "0.1.0"
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # stays under Vercel's 4.5 MB body limit
+MAX_LLM_CALLS = 2
+MAX_LLM_TOKENS = 8000
+
+GROQ_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+
+
+def _origins() -> list[str]:
+    raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000")
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+@dataclass(frozen=True)
+class Settings:
+    groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", ""))
+    hmac_secret: str = field(default_factory=lambda: os.getenv("HMAC_SECRET", "dev-only-secret"))
+    allowed_origins: list[str] = field(default_factory=_origins)
+    llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "groq"))
+    ollama_url: str = field(default_factory=lambda: os.getenv("OLLAMA_URL", "http://localhost:11434"))
+    ollama_model: str = field(default_factory=lambda: os.getenv("OLLAMA_MODEL", "gpt-oss:20b"))
+
+    def mode(self) -> str:
+        if self.llm_provider == "ollama":
+            return "ollama"
+        if self.llm_provider == "groq" and self.groq_api_key:
+            return "llm"
+        return "regex"
+
+
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,747 @@
+# Source of truth for the Proofroom API. Change this file first, then backend and frontend.
+openapi: 3.1.0
+info:
+  title: Proofroom API
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  contact:
+    name: Proofroom
+    url: https://github.com/lidxgoesgiri/proofroom
+  description: 'AI reads. Code checks. You decide.
+
+
+    Stateless backend that checks a startup data room for contradicting numbers. Run results are HMAC-signed and
+    kept by the browser; preview and export send them back and the server recomputes all matching. Errors use RFC
+    9457 problem+json.'
+servers:
+- url: /
+  description: 'Same origin as the deployed API (local: http://localhost:8000)'
+tags:
+- name: health
+  description: Service status
+- name: demo
+  description: Synthetic demo data room
+- name: runs
+  description: AI reads, code checks
+- name: checkpoint
+  description: 'You decide: gate and export'
+security: []
+paths:
+  /api/v1/health:
+    get:
+      tags:
+      - health
+      operationId: getHealth
+      summary: Status, version and active extraction mode
+      description: Liveness check. mode is llm, ollama or regex.
+      responses:
+        '200':
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /api/v1/demo:
+    get:
+      tags:
+      - demo
+      operationId: getDemo
+      summary: Demo data room as text (fictional SAS)
+      description: The four inputs of a synthetic data room. Every company, person and number is made up.
+      responses:
+        '200':
+          description: The four demo inputs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Documents'
+  /api/v1/runs:
+    post:
+      tags:
+      - runs
+      operationId: createRun
+      summary: Read documents and list contradicting numbers
+      description: At most 2 LLM calls and 8,000 tokens per run. Quota errors fall back to the backup model, then
+        to regex extraction; the mode used is in usage.mode.
+      parameters:
+      - name: X-Groq-Key
+        in: header
+        required: false
+        description: Optional Groq key for this request only. Never stored or logged.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadForm'
+      responses:
+        '200':
+          description: Signed run result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunResult'
+        '400':
+          description: A file does not match its template (row and column given)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Total upload above 4 MB
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Too many runs from this client
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/runs/preview:
+    post:
+      tags:
+      - runs
+      operationId: previewDecision
+      summary: Impact preview of one decision
+      description: Recomputes derived facts with the founder's value and lists documents to fix.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreviewRequest'
+      responses:
+        '200':
+          description: Derived facts recomputed and documents to fix
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreviewResult'
+        '400':
+          description: Invalid signature, unknown conflict or malformed body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/exports:
+    post:
+      tags:
+      - checkpoint
+      operationId: createExport
+      summary: Run the checkpoint gate, then export
+      description: Returns 422 while any critical conflict lacks a decision or evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+      responses:
+        '200':
+          description: Fact sheet, readiness report, fix list and decision log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportResult'
+        '400':
+          description: Invalid signature, unknown conflict or malformed body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Critical conflicts without a decision or evidence
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CheckpointProblem'
+components:
+  schemas:
+    AffectedFact:
+      properties:
+        fact:
+          type: string
+        as_of:
+          anyOf:
+          - type: string
+          - type: 'null'
+        value:
+          type: number
+        unit:
+          type: string
+        formula:
+          type: string
+      type: object
+      required:
+      - fact
+      - as_of
+      - value
+      - unit
+      - formula
+    CheckpointProblem:
+      allOf:
+      - $ref: '#/components/schemas/Problem'
+      - type: object
+        required:
+        - undecided_critical
+        - missing_evidence
+        - invalid_decisions
+        properties:
+          undecided_critical:
+            type: array
+            items:
+              type: string
+          missing_evidence:
+            type: array
+            items:
+              type: string
+          invalid_decisions:
+            type: array
+            items:
+              type: object
+              required:
+              - conflict_id
+              - messages
+              properties:
+                conflict_id:
+                  type: string
+                messages:
+                  type: array
+                  items:
+                    type: string
+    Conflict:
+      properties:
+        id:
+          type: string
+        rule:
+          type: string
+        severity:
+          type: string
+          enum:
+          - critical
+          - warning
+        fact:
+          type: string
+        unit:
+          type: string
+        as_of:
+          anyOf:
+          - type: string
+          - type: 'null'
+        facts:
+          items:
+            type: string
+          type: array
+        options:
+          items:
+            $ref: '#/components/schemas/Option'
+          type: array
+        detail:
+          type: string
+      type: object
+      required:
+      - id
+      - rule
+      - severity
+      - fact
+      - unit
+      - facts
+      - options
+      - detail
+    Decision:
+      properties:
+        conflict_id:
+          type: string
+        type:
+          type: string
+          enum:
+          - choose_value
+          - enter_value
+          - definition_difference
+          - defer
+        chosen_fact:
+          anyOf:
+          - type: string
+          - type: 'null'
+        value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        definitions:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+        evidence:
+          anyOf:
+          - $ref: '#/components/schemas/Evidence'
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      type: object
+      required:
+      - conflict_id
+      - type
+    DecisionLogEntry:
+      properties:
+        conflict_id:
+          type: string
+        rule:
+          type: string
+        severity:
+          type: string
+        fact:
+          type: string
+        as_of:
+          anyOf:
+          - type: string
+          - type: 'null'
+        type:
+          type: string
+        value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        chosen_fact:
+          anyOf:
+          - type: string
+          - type: 'null'
+        definitions:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+        evidence:
+          anyOf:
+          - $ref: '#/components/schemas/Evidence'
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+        decided_at:
+          type: string
+      type: object
+      required:
+      - conflict_id
+      - rule
+      - severity
+      - fact
+      - as_of
+      - type
+      - value
+      - chosen_fact
+      - definitions
+      - evidence
+      - reason
+      - decided_at
+    Documents:
+      properties:
+        cap_table:
+          type: string
+        financial_model:
+          type: string
+        deck:
+          type: string
+        deck_name:
+          type: string
+          default: deck.md
+        updates:
+          additionalProperties:
+            type: string
+          type: object
+      type: object
+      required:
+      - cap_table
+      - financial_model
+      - deck
+      description: Raw text of the four inputs, as uploaded or as served by GET /demo.
+    Evidence:
+      properties:
+        document:
+          type: string
+          maxLength: 300
+          minLength: 1
+        kind:
+          type: string
+          enum:
+          - bank
+          - accounting
+          - legal
+          - contract
+          - other
+      type: object
+      required:
+      - document
+      - kind
+    ExportRequest:
+      properties:
+        run:
+          $ref: '#/components/schemas/RunResult'
+        decisions:
+          items:
+            $ref: '#/components/schemas/Decision'
+          type: array
+      type: object
+      required:
+      - run
+      - decisions
+    ExportResult:
+      properties:
+        fact_sheet_md:
+          type: string
+        fact_sheet:
+          items:
+            $ref: '#/components/schemas/SheetRow'
+          type: array
+        readiness_report_md:
+          type: string
+        fix_list:
+          items:
+            $ref: '#/components/schemas/FixItem'
+          type: array
+        fix_list_csv:
+          type: string
+        decision_log:
+          items:
+            $ref: '#/components/schemas/DecisionLogEntry'
+          type: array
+      type: object
+      required:
+      - fact_sheet_md
+      - fact_sheet
+      - readiness_report_md
+      - fix_list
+      - fix_list_csv
+      - decision_log
+    Fact:
+      properties:
+        id:
+          type: string
+        fact:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+        as_of:
+          anyOf:
+          - type: string
+          - type: 'null'
+        source:
+          $ref: '#/components/schemas/Source'
+        extracted_by:
+          type: string
+      type: object
+      required:
+      - id
+      - fact
+      - value
+      - unit
+      - source
+      - extracted_by
+    FixItem:
+      properties:
+        doc:
+          type: string
+        location:
+          type: string
+        fact:
+          type: string
+        current:
+          anyOf:
+          - type: number
+          - type: 'null'
+        should_be:
+          anyOf:
+          - type: number
+          - type: 'null'
+        note:
+          type: string
+        conflict_id:
+          type: string
+      type: object
+      required:
+      - doc
+      - location
+      - fact
+      - current
+      - should_be
+      - note
+      - conflict_id
+    Health:
+      properties:
+        status:
+          type: string
+        version:
+          type: string
+        mode:
+          type: string
+      type: object
+      required:
+      - status
+      - version
+      - mode
+    Option:
+      properties:
+        fact_id:
+          type: string
+        doc:
+          type: string
+        location:
+          type: string
+        quote:
+          type: string
+        value:
+          type: number
+        derived:
+          type: boolean
+          default: false
+        formula:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - fact_id
+      - doc
+      - location
+      - quote
+      - value
+      description: One of the conflicting values shown side by side on a review card.
+    PreviewRequest:
+      properties:
+        run:
+          $ref: '#/components/schemas/RunResult'
+        decision:
+          $ref: '#/components/schemas/Decision'
+      type: object
+      required:
+      - run
+      - decision
+    PreviewResult:
+      properties:
+        resolved_value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        affected_facts:
+          items:
+            $ref: '#/components/schemas/AffectedFact'
+          type: array
+        documents_to_fix:
+          items:
+            $ref: '#/components/schemas/FixItem'
+          type: array
+      type: object
+      required:
+      - resolved_value
+      - affected_facts
+      - documents_to_fix
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - detail
+      description: RFC 9457 problem details
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+            - message
+            properties:
+              file:
+                type: string
+              row:
+                type:
+                - integer
+                - 'null'
+                minimum: 1
+                maximum: 100000
+              column:
+                type:
+                - string
+                - 'null'
+              location:
+                type: string
+              message:
+                type: string
+        unknown:
+          type: array
+          items:
+            type: string
+    RunResult:
+      properties:
+        run_id:
+          type: string
+        facts:
+          items:
+            $ref: '#/components/schemas/Fact'
+          type: array
+        conflicts:
+          items:
+            $ref: '#/components/schemas/Conflict'
+          type: array
+        not_checked:
+          items:
+            type: string
+          type: array
+        usage:
+          $ref: '#/components/schemas/Usage'
+        signature:
+          type: string
+          default: ''
+      type: object
+      required:
+      - run_id
+      - facts
+      - conflicts
+      - not_checked
+      - usage
+    SheetRow:
+      properties:
+        fact:
+          type: string
+        value:
+          anyOf:
+          - type: number
+          - type: 'null'
+        unit:
+          type: string
+        as_of:
+          anyOf:
+          - type: string
+          - type: 'null'
+        source:
+          type: string
+        evidence:
+          type: string
+        decision:
+          anyOf:
+          - type: string
+          - type: 'null'
+        definitions:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+      type: object
+      required:
+      - fact
+      - value
+      - unit
+      - as_of
+      - source
+      - evidence
+      - decision
+    Source:
+      properties:
+        doc:
+          type: string
+        location:
+          type: string
+        quote:
+          type: string
+      type: object
+      required:
+      - doc
+      - location
+      - quote
+    UploadForm:
+      type: object
+      required:
+      - cap_table
+      - financial_model
+      - deck
+      properties:
+        cap_table:
+          type: string
+          contentMediaType: text/csv
+          description: holder, holder_type, security, shares, invested_eur, as_of
+        financial_model:
+          type: string
+          contentMediaType: text/csv
+          description: month, mrr_eur, revenue_eur, cash_eur, net_burn_eur, headcount, paying_customers
+        deck:
+          type: string
+          contentMediaType: application/octet-stream
+          description: Markdown with one '## Slide N' heading per slide, or a text PDF
+        updates:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            contentMediaType: text/markdown
+          description: One Markdown file per month, named YYYY-MM.md
+    Usage:
+      properties:
+        mode:
+          type: string
+          enum:
+          - llm
+          - ollama
+          - regex
+          - cache
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+        llm_calls:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 2
+        tokens:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 100000
+        quotes_checked:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 10000
+        quotes_rejected:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 10000
+        duration_ms:
+          type: integer
+          default: 0
+          minimum: 0
+          maximum: 600000
+      type: object
+      required:
+      - mode
