@@ -2,26 +2,28 @@
  "rules_version": "1.0.0",
  "extractor_version": "2.0.0",
  "usage": {
-  "mode": "regex",
-  "model": null,
-  "llm_calls": 0,
-  "tokens": 0,
-  "input_tokens": 0,
-  "output_tokens": 0,
+  "mode": "llm",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "llm_calls": 2,
+  "tokens": 4032,
+  "input_tokens": 2310,
+  "output_tokens": 1722,
   "quotes_checked": 43,
   "quotes_rejected": 0,
   "rejected_facts": 0,
   "truncated": false,
   "fallback_path": [
-   "regex"
+   "nemotron-3.5-super-vl:free:ok",
+   "nemotron-3.5-super-vl:free:ok",
+   "regex:unread-lines"
   ],
   "stage_ms": {
    "ingest": 2,
-   "extract": 6,
-   "reconcile": 0
+   "extract": 17738,
+   "reconcile": 2
   },
-  "duration_ms": 10,
-  "recorded_at": "2026-12-10T04:47:58+00:00"
+  "duration_ms": 17743,
+  "recorded_at": "2026-12-10T04:59:33+00:00"
  },
  "not_checked": [
   "Bank statements",
@@ -33,7 +35,7 @@
  ],
  "facts": [
   {
-   "id": "deck.md#s3:l2:mrr",
+   "id": "deck.md#s3:l1:mrr",
    "fact": "mrr",
    "value": 42000.0,
    "unit": "EUR/month",
@@ -42,12 +44,12 @@
     "doc": "deck.md",
     "location": "Slide 3",
     "quote": "€42k MRR",
-    "line_id": "deck:s3:l2"
+    "line_id": "deck:s3:l1"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s3:l2:arr",
+   "id": "deck.md#s3:l1:arr",
    "fact": "arr",
    "value": 380000.0,
    "unit": "EUR/year",
@@ -56,12 +58,12 @@
     "doc": "deck.md",
     "location": "Slide 3",
     "quote": "€380k ARR",
-    "line_id": "deck:s3:l2"
+    "line_id": "deck:s3:l1"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s3:l3:paying_customers",
+   "id": "deck.md#s3:l2:paying_customers",
    "fact": "paying_customers",
    "value": 98.0,
    "unit": "customers",
@@ -70,12 +72,12 @@
     "doc": "deck.md",
     "location": "Slide 3",
     "quote": "98 paying customers",
-    "line_id": "deck:s3:l3"
+    "line_id": "deck:s3:l2"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s3:l4:growth_mom",
+   "id": "deck.md#s3:l3:growth_mom",
    "fact": "growth_mom",
    "value": 8.0,
    "unit": "%",
@@ -83,13 +85,13 @@
    "source": {
     "doc": "deck.md",
     "location": "Slide 3",
-    "quote": "8% MoM",
-    "line_id": "deck:s3:l4"
+    "quote": "8% MoM growth",
+    "line_id": "deck:s3:l3"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s4:l2:arpa",
+   "id": "deck.md#s4:l1:arpa",
    "fact": "arpa",
    "value": 416.0,
    "unit": "EUR/month",
@@ -97,13 +99,13 @@
    "source": {
     "doc": "deck.md",
     "location": "Slide 4",
-    "quote": "ARPA €416",
-    "line_id": "deck:s4:l2"
+    "quote": "ARPA €416 per month",
+    "line_id": "deck:s4:l1"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s5:l2:headcount",
+   "id": "deck.md#s5:l1:headcount",
    "fact": "headcount",
    "value": 15.0,
    "unit": "people",
@@ -111,13 +113,13 @@
    "source": {
     "doc": "deck.md",
     "location": "Slide 5",
-    "quote": "15 people",
-    "line_id": "deck:s5:l2"
+    "quote": "Team of 15 people",
+    "line_id": "deck:s5:l1"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s6:l2:cash",
+   "id": "deck.md#s6:l1:cash",
    "fact": "cash",
    "value": 653000.0,
    "unit": "EUR",
@@ -125,13 +127,13 @@
    "source": {
     "doc": "deck.md",
     "location": "Slide 6",
-    "quote": "in the bank: €653k",
-    "line_id": "deck:s6:l2"
+    "quote": "Cash in the bank: €653k",
+    "line_id": "deck:s6:l1"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s6:l3:net_burn",
+   "id": "deck.md#s6:l2:net_burn",
    "fact": "net_burn",
    "value": 60000.0,
    "unit": "EUR/month",
@@ -140,12 +142,12 @@
     "doc": "deck.md",
     "location": "Slide 6",
     "quote": "Net burn: €60k",
-    "line_id": "deck:s6:l3"
+    "line_id": "deck:s6:l2"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s6:l4:runway_months",
+   "id": "deck.md#s6:l3:runway_months",
    "fact": "runway_months",
    "value": 14.0,
    "unit": "months",
@@ -154,12 +156,26 @@
     "doc": "deck.md",
     "location": "Slide 6",
     "quote": "Runway: 14 months",
-    "line_id": "deck:s6:l4"
+    "line_id": "deck:s6:l3"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s7:l2:pre_money",
+   "id": "deck.md#s7:l1:round_size",
+   "fact": "round_size",
+   "value": 1500000.0,
+   "unit": "EUR",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "deck.md",
+    "location": "Slide 7",
+    "quote": "Raising €1.5M seed",
+    "line_id": "deck:s7:l1"
+   },
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
+  },
+  {
+   "id": "deck.md#s7:l1:pre_money",
    "fact": "pre_money",
    "value": 8000000.0,
    "unit": "EUR",
@@ -168,26 +184,12 @@
     "doc": "deck.md",
     "location": "Slide 7",
     "quote": "€8M pre-money",
-    "line_id": "deck:s7:l2"
+    "line_id": "deck:s7:l1"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s7:l2:round_size",
-   "fact": "round_size",
-   "value": 1500000.0,
-   "unit": "EUR",
-   "as_of": "2026-10",
-   "source": {
-    "doc": "deck.md",
-    "location": "Slide 7",
-    "quote": "€1.5M seed",
-    "line_id": "deck:s7:l2"
-   },
-   "extracted_by": "regex"
-  },
-  {
-   "id": "deck.md#s7:l3:founder_ownership",
+   "id": "deck.md#s7:l2:founder_ownership",
    "fact": "founder_ownership",
    "value": 66.7,
    "unit": "%",
@@ -195,13 +197,13 @@
    "source": {
     "doc": "deck.md",
     "location": "Slide 7",
-    "quote": "Founders own 66.7%",
-    "line_id": "deck:s7:l3"
+    "quote": "Founders own 66.7% fully diluted",
+    "line_id": "deck:s7:l2"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s7:l4:option_pool",
+   "id": "deck.md#s7:l3:option_pool",
    "fact": "option_pool",
    "value": 12.0,
    "unit": "%",
@@ -210,12 +212,12 @@
     "doc": "deck.md",
     "location": "Slide 7",
     "quote": "12% option pool",
-    "line_id": "deck:s7:l4"
+    "line_id": "deck:s7:l3"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
-   "id": "deck.md#s8:l2:mrr",
+   "id": "deck.md#s8:l1:mrr",
    "fact": "mrr",
    "value": 36300.0,
    "unit": "EUR/month",
@@ -223,24 +225,10 @@
    "source": {
     "doc": "deck.md",
     "location": "Slide 8",
-    "quote": "MRR of €36.3k",
-    "line_id": "deck:s8:l2"
+    "quote": "MRR of €36.3k in September 2026",
+    "line_id": "deck:s8:l1"
    },
-   "extracted_by": "regex"
-  },
-  {
-   "id": "updates/2026-09.md#2026-09:l6:growth_mom",
-   "fact": "growth_mom",
-   "value": 7.2,
-   "unit": "%",
-   "as_of": "2026-09",
-   "source": {
-    "doc": "updates/2026-09.md",
-    "location": "Line 6",
-    "quote": "7.2% MoM",
-    "line_id": "update:2026-09:l6"
-   },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l6:mrr",
@@ -251,10 +239,24 @@
    "source": {
     "doc": "updates/2026-09.md",
     "location": "Line 6",
-    "quote": "MRR reached €38,900",
+    "quote": "MRR reached €38,900 (+7.2% MoM)",
     "line_id": "update:2026-09:l6"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
+  },
+  {
+   "id": "updates/2026-09.md#2026-09:l6:growth_mom",
+   "fact": "growth_mom",
+   "value": 7.2,
+   "unit": "%",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 6",
+    "quote": "MRR reached €38,900 (+7.2% MoM)",
+    "line_id": "update:2026-09:l6"
+   },
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l7:revenue",
@@ -268,7 +270,7 @@
     "quote": "Revenue for September: €41,000",
     "line_id": "update:2026-09:l7"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l8:paying_customers",
@@ -279,10 +281,10 @@
    "source": {
     "doc": "updates/2026-09.md",
     "location": "Line 8",
-    "quote": "95 paying customers",
+    "quote": "We closed the month with 95 paying customers",
     "line_id": "update:2026-09:l8"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l9:arpa",
@@ -296,21 +298,7 @@
     "quote": "ARPA €480",
     "line_id": "update:2026-09:l9"
    },
-   "extracted_by": "regex"
-  },
-  {
-   "id": "updates/2026-09.md#2026-09:l10:net_burn",
-   "fact": "net_burn",
-   "value": 59000.0,
-   "unit": "EUR/month",
-   "as_of": "2026-09",
-   "source": {
-    "doc": "updates/2026-09.md",
-    "location": "Line 10",
-    "quote": "net burn €59k",
-    "line_id": "update:2026-09:l10"
-   },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l10:cash",
@@ -321,10 +309,24 @@
    "source": {
     "doc": "updates/2026-09.md",
     "location": "Line 10",
-    "quote": "Cash: €712k",
+    "quote": "Cash: €712k, net burn €59k",
     "line_id": "update:2026-09:l10"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
+  },
+  {
+   "id": "updates/2026-09.md#2026-09:l10:net_burn",
+   "fact": "net_burn",
+   "value": 59000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-09",
+   "source": {
+    "doc": "updates/2026-09.md",
+    "location": "Line 10",
+    "quote": "Cash: €712k, net burn €59k",
+    "line_id": "update:2026-09:l10"
+   },
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l11:runway_months",
@@ -338,7 +340,7 @@
     "quote": "Runway: 12 months",
     "line_id": "update:2026-09:l11"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-09.md#2026-09:l12:headcount",
@@ -352,7 +354,7 @@
     "quote": "Headcount: 13",
     "line_id": "update:2026-09:l12"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l4:mrr",
@@ -366,7 +368,7 @@
     "quote": "MRR: 42 000 €",
     "line_id": "update:2026-10:l4"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l5:arr",
@@ -377,10 +379,10 @@
    "source": {
     "doc": "updates/2026-10.md",
     "location": "Line 5",
-    "quote": "run-rate €504k",
+    "quote": "ARR run-rate €504k",
     "line_id": "update:2026-10:l5"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l6:growth_mom",
@@ -391,10 +393,10 @@
    "source": {
     "doc": "updates/2026-10.md",
     "location": "Line 6",
-    "quote": "Growth 12%",
+    "quote": "Growth 12% MoM, our best month so far",
     "line_id": "update:2026-10:l6"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l7:paying_customers",
@@ -408,21 +410,7 @@
     "quote": "Paying customers: 101",
     "line_id": "update:2026-10:l7"
    },
-   "extracted_by": "regex"
-  },
-  {
-   "id": "updates/2026-10.md#2026-10:l8:net_burn",
-   "fact": "net_burn",
-   "value": 62000.0,
-   "unit": "EUR/month",
-   "as_of": "2026-10",
-   "source": {
-    "doc": "updates/2026-10.md",
-    "location": "Line 8",
-    "quote": "net burn €62k",
-    "line_id": "update:2026-10:l8"
-   },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l8:cash",
@@ -433,10 +421,24 @@
    "source": {
     "doc": "updates/2026-10.md",
     "location": "Line 8",
-    "quote": "Cash €653k",
+    "quote": "Cash €653k; net burn €62k",
     "line_id": "update:2026-10:l8"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
+  },
+  {
+   "id": "updates/2026-10.md#2026-10:l8:net_burn",
+   "fact": "net_burn",
+   "value": 62000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-10",
+   "source": {
+    "doc": "updates/2026-10.md",
+    "location": "Line 8",
+    "quote": "Cash €653k; net burn €62k",
+    "line_id": "update:2026-10:l8"
+   },
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l9:runway_months",

@@ -16,6 +16,7 @@ PROJECTION_RE = re.compile(
     r"\b(target|goal|aim|aiming|plan|planning|forecast|projected|expect|budget|by (?:the )?end of|"
     r"objectif|pr[ée]vision|pr[ée]voyons|visons|ambition|d'ici)\b", re.I)
 MAX_GAP = 40
+MAX_CANDIDATES = 2000  # a real data room has a few hundred; more means junk input
 
 
 def convert_period(fact: str, t: Token) -> float:
@@ -42,7 +43,9 @@ def candidates(lines: list[Line]) -> list[Candidate]:
     for line in lines:
         if not PROJECTION_RE.search(line.text):
             out.extend(_line(line))
-    return out
+        if len(out) >= MAX_CANDIDATES:
+            break
+    return out[:MAX_CANDIDATES]
 
 
 def _line(line: Line) -> list[Candidate]:

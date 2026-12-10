@@ -52,7 +52,9 @@ def run(docs: Documents, settings: Settings, router: Router | None = None,
     t_extract = time.perf_counter()
     ex = extract.extract(deck, upd, router or Router(settings))
     stage = {"ingest": int((t_extract - started) * 1000), "extract": int((time.perf_counter() - t_extract) * 1000)}
-    skipped = [f"Line {line_id} (over the per-call token budget)" for line_id in ex.skipped]
+    skipped = [f"Line {line_id} (over the per-call token budget)" for line_id in ex.skipped[:20]]
+    if len(ex.skipped) > 20:
+        skipped.append(f"{len(ex.skipped) - 20} more lines over the per-call token budget")
     usage = Usage(mode=ex.mode, model=ex.model, llm_calls=ex.llm_calls, tokens=ex.tokens,
                   input_tokens=ex.input_tokens, output_tokens=ex.output_tokens, quotes_checked=ex.checked,
                   quotes_rejected=ex.rejected, rejected_facts=ex.rejected, truncated=ex.truncated,

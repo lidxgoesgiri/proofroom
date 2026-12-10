@@ -22,6 +22,27 @@ Status of the product and UI/UX PRD requirements.
 | FR-16 | Calls and tokens per run | Done (`usage`) | `backend/app/run/model.py`, `frontend/src/components/app-header.tsx` |
 | FR-17 | "Not checked" section | Done | `NOT_CHECKED`, readiness report, `/review`, `/report` |
 
+## Backend PRD requirements
+
+| ID | Requirement | Status | Verification |
+| --- | --- | --- | --- |
+| BE-01 | Prefilter numeric lines with stable `line_id` | Done | `extract_test.py::test_line_ids_are_stable_and_lines_without_figures_are_not_sent` |
+| BE-02 | English and French keyword dictionary (`extract/keywords.py`) | Done | `test_every_fact_has_english_and_french_keywords` (one case per fact key) |
+| BE-03 | Strict JSON schema with key enum, Pydantic re-validation | Done | `test_broken_json_is_retried_once_then_next_model`, `test_schema_violations_are_dropped_not_fatal` |
+| BE-04 | Token budget per call and `truncated` flag | Done | `test_input_over_budget_is_truncated_keyword_lines_first`, `test_run_never_exceeds_the_token_cap` |
+| BE-05 | Quote, number, unit and keyword verification | Done | `test_each_check_rejects_its_fake`, `test_planted_fakes_never_become_facts`, Hypothesis in `property_test.py` |
+| BE-06 | French CSV: `;`, decimal comma, Windows-1252, BOM | Done | `run_test.py::test_french_excel_csv_semicolons_decimal_commas_cp1252_and_month_names`; room C |
+| BE-07 | Router: BYOK, primary, backup, regex, quota headers | Done | `test_short_retry_after_waits_and_long_one_moves_on`, `test_byok_goes_first_and_server_key_is_next` |
+| BE-08 | Signed recorded demo | Done (backend); the frontend still reads the old `/demo` shape | `test_demo_returns_files_and_a_signed_recorded_run` |
+| BE-09 | HMAC over canonical JSON, 24-hour TTL, `rules_version` | Done | `test_expired_run_is_400_and_other_rules_version_is_409`, `test_signature_covers_expiry` |
+| BE-10 | problem+json error catalog in `api/openapi.yaml` | Done | contract checks in `run_test.py` and `checkpoint_test.py` |
+| BE-11 | Structured JSON logs without document text | Done | `test_log_line_has_stats_but_no_document_text_or_key` |
+| BE-12 | Data rooms D and E | Done | `evals/datarooms/D` (held out), `evals/datarooms/E` |
+| BE-13 | Live eval, 3 runs, report | Done for OpenRouter and regex; Groq modes not run (Groq console login failed) | [`docs/eval.md`](eval.md) |
+| BE-14 | Rate limit per IP (6 per 10 minutes) | Done | `test_seventh_run_in_ten_minutes_is_429` |
+| BE-15 | Text-layer PDF | Done; pages without text go to *Not checked* | no sample PDF test yet |
+| BE-16 | Local Ollama mode | Implemented, not tested manually | — |
+
 ## UI/UX requirements
 
 | ID | Requirement | Status | Verification |

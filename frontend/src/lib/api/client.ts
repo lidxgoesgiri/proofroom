@@ -54,7 +54,8 @@ export async function getHealth(): Promise<Health> {
 export async function getDemoDocuments(): Promise<Documents> {
   const res = await fetch("/api/v1/demo", { cache: "no-store" });
   if (!res.ok) throw await parseError(res);
-  return (await res.json()) as Documents;
+  // GET /demo returns {files, recorded_run}; this helper keeps returning the demo files.
+  return ((await res.json()) as { files: Documents }).files;
 }
 
 export async function createRunFromFiles(params: {

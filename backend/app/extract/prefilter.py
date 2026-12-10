@@ -32,11 +32,19 @@ def render(lines: list[Line]) -> str:
 
 
 def fit(lines: list[Line], budget: int) -> tuple[list[Line], list[Line]]:
-    """Keep lines within `budget` tokens. Lines with a fact keyword go first; document order is kept."""
+    """Keep lines within `budget` tokens. Lines with a fact keyword go first; document order is kept. Linear: each
+    line costs its own rendered row, plus its slide title the first time that title is kept."""
     ranked = sorted(range(len(lines)), key=lambda i: (not keywords.any_fact(lines[i].text), i))
     keep: set[int] = set()
+    titles: set[str] = set()
+    used = 0
     for i in ranked:
-        trial = sorted(keep | {i})
-        if estimate_tokens(render([lines[j] for j in trial])) <= budget:
+        line = lines[i]
+        cost = estimate_tokens(f"[{line.id}] {line.text}\n")
+        if line.title and line.title not in titles:
+            cost += estimate_tokens(f"# {line.title}  (context only, not a source)\n")
+        if used + cost <= budget:
+            used += cost
             keep.add(i)
+            titles.add(line.title)
     return [lines[i] for i in sorted(keep)], [lines[i] for i in range(len(lines)) if i not in keep]
