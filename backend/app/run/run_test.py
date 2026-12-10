@@ -64,3 +64,16 @@ def test_upload_over_limit_is_413():
 def test_byok_header_never_echoed():
     r = c.post("/api/v1/runs", files=upload_files(), headers={"X-Groq-Key": "gsk_secret_value"})
     assert "gsk_secret_value" not in r.text
+
+
+def test_production_refuses_the_public_dev_secret(monkeypatch):
+    import pytest
+
+    from app.bootstrap import create_app
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("HMAC_SECRET", raising=False)
+    with pytest.raises(RuntimeError):
+        create_app()
+    monkeypatch.setenv("HMAC_SECRET", "x" * 32)
+    assert create_app()

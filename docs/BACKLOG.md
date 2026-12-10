@@ -16,7 +16,7 @@ Status of the PRD requirements. Backend scope only for now.
 | FR-10 | Impact preview | Done | `POST /api/v1/runs/preview`, `app/reconcile/impact.py` |
 | FR-11 | Export gate, HTTP 422 | Done | `app/checkpoint/service.py` |
 | FR-12 | Fact sheet, readiness report, fix list, decision log (MD + JSON) | Done; PDF via browser print pending UI | `app/report/service.py` |
-| FR-13 | Public due diligence checklist | Not started (optional) | — |
+| FR-13 | Public due diligence checklist | Dropped for the MVP: Proofroom only receives four files, so a completeness check would repeat the *Not checked* list. Revisit if uploads widen. | — |
 | FR-14 | Fallback chain Groq, backup model, regex; Ollama local | Done | `app/platform/llm/` |
 | FR-15 | Bring your own Groq key, never stored | Done (`X-Groq-Key`) | `app/run/handler.py` |
 | FR-16 | Calls and tokens per run | Done (`usage`) | `app/run/model.py` |
@@ -24,12 +24,15 @@ Status of the PRD requirements. Backend scope only for now.
 
 ## Test results (backend)
 
-- `pytest`: 66 tests, including gate tests (422, 200, tampered payload 400), rule tolerances, Hypothesis properties,
+- `pytest`: 67 tests, including gate tests (422, 200, tampered payload 400), rule tolerances, Hypothesis properties,
   fake-LLM fallback tests and response checks against `api/openapi.yaml`.
 - `cmd/eval.py` (regex mode): recall 100% per rule, precision 100%, 0 false alarms on the clean data room.
 - Not yet measured: LLM-mode eval with a real Groq key, quote acceptance rate on real model output.
 
+## Tooling
+
+- `api/`: `npm run lint` (Redocly + Spectral OWASP), `npm run postman` regenerates `postman/Proofroom.postman_collection.json` from the contract (regenerate after every contract change; CI checks that it converts).
+
 ## Deliberately skipped
 
 - pandas: stdlib `csv` is enough for two small files and keeps the Vercel bundle small.
-- Postman collection generator: the OpenAPI file covers the same need.

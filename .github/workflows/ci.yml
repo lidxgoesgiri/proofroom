@@ -2,6 +2,7 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -48,6 +49,8 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm run lint
+      # The Postman collection is generated from the contract; fail if the contract cannot be converted.
+      - run: npm run postman
 
   eval:
     runs-on: ubuntu-latest

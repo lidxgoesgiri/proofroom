@@ -8,7 +8,7 @@ Vercel picks up `app/main.py` and installs `requirements.txt`.
 | Variable | Purpose |
 | --- | --- |
 | `GROQ_API_KEY` | Groq free plan key. Empty means regex-only extraction. |
-| `HMAC_SECRET` | Signs run results. Set a long random value in production. |
+| `HMAC_SECRET` | Signs run results. Required on Vercel (32+ random characters); the app refuses to start without it. |
 | `ALLOWED_ORIGINS` | Comma-separated frontend origins for CORS. |
 | `LLM_PROVIDER` | `groq` (default), `ollama` for local mode, `none` to force regex. |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Local mode for confidential data rooms (default `gpt-oss:20b`). |
