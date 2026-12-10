@@ -41,7 +41,7 @@ export interface Conflict {
 }
 
 export interface Usage {
-  mode: "llm" | "ollama" | "regex" | "cache";
+  mode: "llm" | "ollama" | "regex" | "recorded" | "cache";
   model: string | null;
   llm_calls: number;
   tokens: number;

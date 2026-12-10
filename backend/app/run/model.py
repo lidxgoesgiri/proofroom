@@ -35,6 +35,7 @@ class Source(BaseModel):
     doc: str
     location: str
     quote: str
+    line_id: str | None = None  # deck:s3:l2, update:2026-11:l5; None for CSV cells
 
 
 class Fact(BaseModel):
@@ -72,17 +73,28 @@ class Conflict(BaseModel):
 
 
 class Usage(BaseModel):
-    mode: Literal["llm", "ollama", "regex", "cache"]
+    mode: Literal["llm", "ollama", "regex", "recorded"]
     model: str | None = None
     llm_calls: int = 0
     tokens: int = 0
-    quotes_checked: int = 0
-    quotes_rejected: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    quotes_checked: int = 0  # candidate facts that went through verification
+    quotes_rejected: int = 0  # same as rejected_facts; kept for older clients
+    rejected_facts: int = 0
+    truncated: bool = False
+    fallback_path: list[str] = Field(default_factory=list)
+    stage_ms: dict[str, int] = Field(default_factory=dict)
     duration_ms: int = 0
+    recorded_at: str | None = None
 
 
 class RunResult(BaseModel):
     run_id: str
+    created_at: str
+    expires_at: str
+    rules_version: str
+    extractor_version: str
     facts: list[Fact]
     conflicts: list[Conflict]
     not_checked: list[str]
@@ -98,6 +110,11 @@ class Documents(BaseModel):
     deck: str
     deck_name: str = "deck.md"
     updates: dict[str, str] = Field(default_factory=dict)  # file name -> markdown
+
+
+class DemoResponse(BaseModel):
+    files: Documents
+    recorded_run: RunResult
 
 
 NOT_CHECKED = [

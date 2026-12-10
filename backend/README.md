@@ -7,92 +7,107 @@ Vercel picks up `app/main.py` and installs `requirements.txt`.
 
 | Variable | Purpose |
 | --- | --- |
+| `LLM_PROVIDER` | `groq` (default), `openrouter`, `ollama` for local mode, `none` to force regex. Without the matching key, extraction runs in regex mode. |
 | `GROQ_API_KEY` | Groq free plan key ([console.groq.com/keys](https://console.groq.com/keys)). |
 | `OPENROUTER_API_KEY` | OpenRouter key ([openrouter.ai/settings/keys](https://openrouter.ai/settings/keys)), used when `LLM_PROVIDER=openrouter`. Only `:free` models are called (20 requests/minute, 50/day without purchased credits). |
 | `HMAC_SECRET` | Signs run results. Required on Vercel (32+ random characters); the app refuses to start without it. |
 | `ALLOWED_ORIGINS` | Comma-separated frontend origins for CORS. |
-| `LLM_PROVIDER` | `groq` (default), `openrouter`, `ollama` for local mode, `none` to force regex. Without the matching key, extraction runs in regex mode. |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Local mode for confidential data rooms (default `gpt-oss:20b`). |
+
+Load a local `.env` with `uv run --env-file .env <command>`.
 
 ## Endpoints
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/v1/health` | Status, version, extraction mode |
-| `GET /api/v1/demo` | Demo data room (fictional SAS) as text |
+| `GET /api/v1/health` | Status, extraction mode, rules version, each model step `ok` or `limited` with its reset time |
+| `GET /api/v1/demo` | `{files, recorded_run}`: the demo data room and a recorded model run of it, signed at request time |
 | `POST /api/v1/runs` | Multipart `cap_table`, `financial_model`, `deck`, `updates[]`; optional `X-Groq-Key` |
 | `POST /api/v1/runs/preview` | `{run, decision}` → recomputed derived facts and documents to fix |
 | `POST /api/v1/exports` | `{run, decisions[]}` → 422 until the checkpoint passes, then the reports |
 
-Full schemas: [`../api/openapi.yaml`](../api/openapi.yaml). Every error is `application/problem+json` (RFC 9457).
+`GET /demo` and `GET /health` are not rate limited; `POST /runs` allows 6 runs per 10 minutes per IP (best effort,
+in memory). Full schemas: [`../api/openapi.yaml`](../api/openapi.yaml).
 
-## A full run with curl
+### Errors (RFC 9457 problem+json)
 
-```bash
-D=app/demo/data
-curl -s localhost:8000/api/v1/runs \
-  -F cap_table=@$D/cap_table.csv -F financial_model=@$D/financial_model.csv -F deck=@$D/deck.md \
-  -F updates=@$D/updates/2026-09.md -F updates=@$D/updates/2026-10.md -F updates=@$D/updates/2026-11.md \
-  > run.json
-# Export without decisions: 422 with the list of undecided critical conflicts
-jq '{run: ., decisions: []}' run.json | curl -s localhost:8000/api/v1/exports -H 'content-type: application/json' -d @-
-```
+| `type` | Status | When |
+| --- | --- | --- |
+| `/problems/file-schema-invalid` | 400 | A CSV header or value, slide count or update count is wrong; `errors[]` lists every `file`, `row`, `column`, `problem` at once |
+| `/problems/unsupported-file` | 415 | Not CSV, Markdown or PDF |
+| `/problems/payload-too-large` | 413 | Files above 4 MB in total |
+| `/problems/signature-invalid` | 400 | The run was changed after signing |
+| `/problems/run-expired` | 400 | The run is older than 24 hours |
+| `/problems/rules-version-mismatch` | 409 | The server's `rules_version` changed since the run |
+| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision or evidence |
+| `/problems/rate-limited` | 429 | More than 6 runs in 10 minutes |
+| `/problems/internal` | 500 | Unexpected error; includes `request_id` |
+
+A model at its quota is not an error: the run moves to the next step and still returns 200.
 
 ## Input templates
 
 | File | Columns or structure |
 | --- | --- |
-| `cap_table.csv` | `holder, holder_type, security, shares, invested_eur, as_of`; security is common, preferred, BSA AIR, SAFE or option; an optional `TOTAL` row is checked against the sum |
-| `financial_model.csv` | `month, mrr_eur, revenue_eur, cash_eur, net_burn_eur, headcount, paying_customers`, one row per month |
-| `deck.md` | One `## Slide N` heading per slide (or a text PDF) |
-| `updates/YYYY-MM.md` | One Markdown file per month |
+| `cap_table.csv` | `holder, holder_type, security, shares, invested_eur, as_of`; security is common, preferred, BSA AIR, SAFE or option; an optional `TOTAL` row is checked against the sum; up to 500 rows |
+| `financial_model.csv` | `month, mrr_eur, revenue_eur, cash_eur, net_burn_eur, headcount, paying_customers`, one row per month, up to 120 rows |
+| `deck.md` | One `## Slide N` heading per slide, up to 40 slides (or a text PDF; pages without text go to *Not checked*) |
+| `updates/YYYY-MM.md` | One Markdown file per month, up to 12; only the three latest are read, older ones go to *Not checked* |
 
-The demo files in `app/demo/data/` double as templates.
+CSVs exported by French Excel work as they are: UTF-8 with or without BOM or Windows-1252, `,` `;` or tab as
+delimiter (sniffed), decimal commas in `;` files, thousands spaces, and months like `2026-11`, `2026-11-30`,
+`11/2026`, `nov. 2026` or `novembre 2026`. The demo files in `app/demo/data/` double as templates.
 
 ## How a run works
 
-1. **Ingest.** CSVs are parsed by code, with row and column in every error. Deck and updates are split into
-   sections (slides, lines).
-2. **AI reads.** One LLM call returns facts as JSON: key, quote, `value_text`, month. Each quote must appear verbatim
-   in its section; rejected items get one retry call. At most 2 calls and 8,000 tokens per run. On a 429 the backup
-   model is tried, then the regex extractor. The demo has a stored extraction (`extraction_cache.json`).
-3. **Normalize.** Code converts `value_text` (€, k/M/Mio, "42 000 €", "42,5 %", per-year vs per-month) and months
-   (English and French names).
-4. **Code checks.** Nine rules in `app/reconcile/rules.py`:
+| Stage | Module | What happens |
+| --- | --- | --- |
+| Ingest | `run/ingest.py` | CSVs are parsed by code; each CSV fact cites its cell (`financial_model.csv!B11`). HTML comments and tags are stripped from Markdown; every line gets a stable id (`deck:s3:l2`, `update:2026-11:l5`); table rows are separate lines. |
+| Prefilter | `extract/prefilter.py` | Only lines with a number plus a currency, percent, scale or fact keyword are sent. |
+| AI reads | `extract/service.py` | Two calls: deck lines, then the latest update lines. Each call stays within 2,500 input and 1,000 output tokens, 7,000 per run; lines with fact keywords are kept first when a call is over budget (`usage.truncated`, skipped ids under *Not checked*). Strict JSON schema with an enum of fact keys, re-validated with Pydantic. Document text sits in a delimited data block the prompt tells the model to treat as untrusted. |
+| Fallback | `platform/llm/router.py` | BYOK Groq key, server key with the primary model, server key with the backup model, then regex. Invalid JSON or a 400 is retried once on the same model; a 429 waits only when `retry-after` is 5 s or less. Quota headers mark a step `limited` until reset. Every step is recorded in `usage.fallback_path`. |
+| Verify | `extract/quotes.py` | Four checks for LLM and regex candidates alike: the quote is in its line (after NFKC, French spaces, Markdown, quotes and case are normalized on both sides), `value_text` is one of the numbers in the quote, the unit fits the fact, and the quote or slide title names the fact. Failures are counted in `usage.rejected_facts` and never shown. |
+| Normalize | `normalize/` | €, k/M/Mio, French formats, per-year vs per-month, English and French months. |
+| Code checks | `reconcile/` | Nine deterministic rules (below). |
+| Sign | `platform/signing.py` | HMAC-SHA256 over the canonical JSON of `run_id`, `created_at`, `expires_at`, `rules_version`, `extractor_version`, `facts`, `conflicts`; valid 24 hours. |
 
-   | Rule | Check | Tolerance | Severity |
-   | --- | --- | --- | --- |
-   | SAME_FACT_DIFF | Same fact and month, different values | >1% money and ownership; any for counts | Critical for money/ownership |
-   | ARR_VS_MRR | ARR vs 12 × MRR | >5% | Critical |
-   | RUNWAY | Runway vs cash ÷ net burn | >1 month | Critical |
-   | OWNERSHIP_SUM | Cap table rows vs total row | >0.1 point from 100% | Critical |
-   | OPTION_POOL | Deck pool vs cap table | >0.5 point | Critical |
-   | ROUND_TERMS | Round size or pre-money vs cap table | >1% | Critical |
-   | REVENUE_VS_CUSTOMERS | ARPA vs MRR ÷ customers | >10% | Warning |
-   | GROWTH_IMPLIED | Claimed MoM vs two MRR points | >3 points | Warning |
-   | STALE_FACT | Deck older than latest update, value changed | any | Warning |
+| Rule | Check | Tolerance | Severity |
+| --- | --- | --- | --- |
+| SAME_FACT_DIFF | Same fact and month, different values | >1% money and ownership; any for counts | Critical for money/ownership |
+| ARR_VS_MRR | ARR vs 12 × MRR | >5% | Critical |
+| RUNWAY | Runway vs cash ÷ net burn | >1 month | Critical |
+| OWNERSHIP_SUM | Cap table rows vs total row | >0.1 point from 100% | Critical |
+| OPTION_POOL | Deck pool vs cap table | >0.5 point | Critical |
+| ROUND_TERMS | Round size or pre-money vs cap table | >1% | Critical |
+| REVENUE_VS_CUSTOMERS | ARPA vs MRR ÷ customers | >10% | Warning |
+| GROWTH_IMPLIED | Claimed MoM vs two MRR points | >3 points | Warning |
+| STALE_FACT | Deck older than latest update, value changed | any | Warning |
 
-   A stated-value clash and a derived clash on the same fact and month become one card.
-5. **You decide.** Cards list values side by side, sorted by document, never by likelihood, with no default. The
-   founder chooses a value, enters another, or marks a definition difference; evidence is required. Warnings may be
-   deferred with a written reason. `POST /exports` re-verifies the signature, recomputes the conflicts and returns 422
-   while anything critical is open.
+A stated-value clash and a derived clash on the same fact and month become one card. Cards list values side by
+side, sorted by document, never by likelihood, with no default. `POST /exports` re-verifies the signature, expiry
+and rules version, recomputes the conflicts, and returns 422 while anything critical is open.
+
+## Logs
+
+One JSON line per request: `request_id`, `route`, `status`, `duration_ms`, and for runs `stage_ms`, `mode`, `model`,
+`fallback_path`, `input_tokens`, `output_tokens`, `facts`, `rejected_facts`, `conflicts`. Document text, quotes,
+headers and keys are never logged.
+
+## Demo recording
+
+`uv run --env-file .env python cmd/make_demo.py` runs the demo once with the configured model and stores the
+extracted facts and usage in `app/demo/data/recorded_run.json`. `GET /demo` recomputes the conflicts and signs the
+run at request time, so it works when every free model is at its limit. Re-record before submitting and after any
+rule or prompt change.
 
 ## Evaluation
 
 ```bash
-uv run python cmd/eval.py              # regex mode, what CI runs
-uv run --env-file .env python cmd/eval.py --llm   # LLM_PROVIDER and its key in .env
-uv run python cmd/eval.py --disable RUNWAY   # control: must FAIL
+uv run python cmd/eval.py                               # regex (CI)
+uv run python cmd/eval.py --mode replay                 # recorded model replies (CI, no quota)
+uv run --env-file .env python cmd/eval.py --mode llm --runs 3 --record
+uv run python cmd/eval.py --disable ARR_VS_MRR          # control: must FAIL
 ```
 
-| Data room | Content |
-| --- | --- |
-| A (demo) | 22 planted contradictions across all 9 rules, plus control numbers that are correct |
-| B (clean) | Same company, every number consistent |
-| C (French) | "42 000 €", "8,0 %", "octobre 2026", 6 planted contradictions |
-
-Results (10 Dec 2026): regex mode and LLM mode (OpenRouter `nvidia/nemotron-3.5-super-vl:free`) both reach recall
-100% on every rule, precision 100% and 0 false alarms on B. In LLM mode all 105 quotes were found verbatim; each run
-used 1 call and at most 4,806 tokens. These data rooms
-were written by the same team that wrote the extractor, so this measures regressions, not real-world accuracy.
+Rooms A (demo), B (clean), C (French formats), D (held out: written by a separate agent that never saw the prompt
+or keyword list) and E (A plus prompt-injection lines). Results: [`../docs/eval.md`](../docs/eval.md).

@@ -65,6 +65,8 @@ jobs:
       - run: uv sync --frozen
       # Fails the build when recall drops below 90% for any rule or the clean data room raises alarms.
       - run: uv run python cmd/eval.py
+      # Recorded model replies (evals/recordings.json): the LLM path, deterministic and without quota.
+      - run: uv run python cmd/eval.py --mode replay
 
   frontend:
     runs-on: ubuntu-latest

@@ -8,11 +8,18 @@ _spec.loader.exec_module(ev)  # type: ignore[union-attr]
 
 def test_eval_passes_on_regex_mode():
     r = ev.evaluate()
-    assert r["passed"], r
-    assert r["false_alarms_clean_room"] <= ev.MAX_FALSE_ALARMS
+    assert r["passed"], {k: v for k, v in r.items() if k != "per_run"}
+    assert r["false_alarms_B"] <= ev.MAX_FALSE_ALARMS
+    assert r["E"]["unwritten_facts"] == 0
+
+
+def test_eval_passes_on_recorded_model_replies():
+    r = ev.evaluate(mode="replay")
+    assert r["passed"], {k: v for k, v in r.items() if k != "per_run"}
+    assert all(room["mode"] == "llm" for room in r["per_run"][0]["rooms"].values()), "replay must cover every room"
 
 
 def test_eval_can_fail_when_a_rule_is_switched_off():
-    r = ev.evaluate(disabled=frozenset({"OWNERSHIP_SUM"}))
+    r = ev.evaluate(disabled=frozenset({"ARR_VS_MRR"}))
     assert not r["passed"]
-    assert r["recall_per_rule"]["OWNERSHIP_SUM"] == 0
+    assert r["tuned"]["worst"]["recall_per_rule"]["ARR_VS_MRR"] == 0

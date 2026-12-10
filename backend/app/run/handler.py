@@ -16,8 +16,19 @@ _UPDATE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def _too_large() -> ProblemError:
-    return ProblemError(413, "upload-too-large", "Upload too large",
+    return ProblemError(413, "payload-too-large", "Your files are larger than 4 MB in total",
                         f"Total upload must stay under {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+
+
+_ALLOWED = {"cap_table": (".csv", ".txt"), "financial_model": (".csv", ".txt"),
+            "deck": (".md", ".markdown", ".txt", ".pdf"), "updates": (".md", ".markdown", ".txt")}
+
+
+def _check_type(field: str, f: UploadFile) -> None:
+    name = (f.filename or "").lower()
+    if name and not name.endswith(_ALLOWED[field]):
+        raise ProblemError(415, "unsupported-file", "This file type isn't supported",
+                           f"{field} must be one of {', '.join(_ALLOWED[field])}; got {f.filename!r}.")
 
 
 async def _read(f: UploadFile, budget: list[int]) -> bytes:
@@ -26,14 +37,6 @@ async def _read(f: UploadFile, budget: list[int]) -> bytes:
     if budget[0] < 0:
         raise _too_large()
     return data
-
-
-def _text(data: bytes, name: str) -> str:
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise ProblemError(400, "invalid-file", "File is not UTF-8 text",
-                           f"{name} must be saved as UTF-8 text.") from None
 
 
 @router.post("/runs", response_model=RunResult, dependencies=[Depends(limit_runs)])
@@ -48,21 +51,35 @@ async def create_run(
 ) -> RunResult:
     if int(request.headers.get("content-length") or 0) > MAX_UPLOAD_BYTES:
         raise _too_large()
+    for field, f in (("cap_table", cap_table), ("financial_model", financial_model), ("deck", deck)):
+        _check_type(field, f)
+    for u in updates:
+        _check_type("updates", u)
+    if len(updates) > ingest.MAX_UPDATES:
+        raise ingest.schema_error("updates", [{"file": "updates", "row": None, "column": None,
+                                               "problem": f"Upload at most {ingest.MAX_UPDATES} investor updates"}])
     budget = [MAX_UPLOAD_BYTES]
     deck_bytes = await _read(deck, budget)
     deck_name = "deck.pdf" if (deck.filename or "").lower().endswith(".pdf") else "deck.md"
-    deck_text = ingest.pdf_text(deck_bytes) if deck_name == "deck.pdf" else _text(deck_bytes, "deck")
+    notes: list[str] = []
+    if deck_name == "deck.pdf":
+        deck_text, empty = ingest.pdf_text(deck_bytes)
+        notes = [f"deck.pdf page {p} (no text layer; scanned pages are not read)" for p in empty]
+    else:
+        deck_text = ingest.decode(deck_bytes, "deck")
     upd: dict[str, str] = {}
     for u in updates:
         name = _UPDATE_NAME.sub("-", (u.filename or "update.md").rsplit("/", 1)[-1])[:60] or "update.md"
-        upd[name] = _text(await _read(u, budget), name)
-    if len(upd) > 6:
-        raise ProblemError(400, "too-many-updates", "Too many updates", "Upload at most 6 investor updates.")
-    docs = Documents(cap_table=_text(await _read(cap_table, budget), "cap_table"),
-                     financial_model=_text(await _read(financial_model, budget), "financial_model"),
+        upd[name] = ingest.decode(await _read(u, budget), name)
+    docs = Documents(cap_table=ingest.decode(await _read(cap_table, budget), "cap_table.csv"),
+                     financial_model=ingest.decode(await _read(financial_model, budget), "financial_model.csv"),
                      deck=deck_text, deck_name=deck_name, updates=upd)
-    # BYOK key is used for this request only: never logged, never stored.
-    return service.run(docs, settings, Router(settings, byok=(x_groq_key or "").strip() or None))
+    # The BYOK key is used for this request only: never logged, never stored, never put in a prompt.
+    result = service.run(docs, settings, Router(settings, byok=(x_groq_key or "").strip() or None),
+                         extra_not_checked=notes)
+    request.state.run_stats = result.usage
+    request.state.run_counts = {"facts": len(result.facts), "conflicts": len(result.conflicts)}
+    return result
 
 
 @router.post("/runs/preview", response_model=PreviewResult)

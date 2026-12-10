@@ -1,5 +1,7 @@
 """Errors as RFC 9457 problem+json."""
 
+import json
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -7,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 PROBLEM_JSON = "application/problem+json"
+log = logging.getLogger("proofroom")
 
 
 class ProblemError(Exception):
@@ -39,10 +42,16 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
-        errors = [
-            {"location": ".".join(str(p) for p in e["loc"]), "message": e["msg"]} for e in exc.errors()
-        ]
+        errors = [{"file": None, "row": None, "column": ".".join(str(p) for p in e["loc"]), "problem": e["msg"]}
+                  for e in exc.errors()]
         return problem_response(
             ProblemError(400, "invalid-request", "Invalid request", "The request body is invalid.",
                          errors=errors)
         )
+
+    @app.exception_handler(Exception)
+    async def _internal(request: Request, exc: Exception) -> JSONResponse:
+        rid = getattr(request.state, "request_id", "unknown")
+        log.error(json.dumps({"request_id": rid, "error": type(exc).__name__}))  # type only: no document content
+        return problem_response(ProblemError(500, "internal", "Something went wrong",
+                                             f"Something went wrong. Reference: {rid}.", request_id=rid))
