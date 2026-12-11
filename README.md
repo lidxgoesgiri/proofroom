@@ -17,6 +17,15 @@ contradiction has a decision.
 
 Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agents-founders-hetic-26.devpost.com/).
 
+## Try it
+
+- App: <https://proofroom-delta.vercel.app>. *Try the demo* opens a recorded model run instantly; *Run live* reads
+  the demo files with the free model again (about 20 seconds).
+- API: <https://proofroom-api.vercel.app/api/v1/health>. The contract is [`api/openapi.yaml`](api/openapi.yaml).
+
+Live runs are limited to 6 per 10 minutes per IP. The free OpenRouter models allow 50 requests a day (2 per run);
+once they are used up, extraction falls back to regex and the review screen says so.
+
 ## Status
 
 | Part | State |
@@ -25,6 +34,7 @@ Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agent
 | Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), checkpoint review (`/review`), export report (`/report`), Vitest + Playwright e2e |
 | API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
 | CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval, frontend typecheck/lint/test/build |
+| Deployment | Two Vercel projects from this repo: `proofroom` (root `frontend/`) and `proofroom-api` (root `backend/`); every push to `main` redeploys both |
 
 ## Architecture
 
