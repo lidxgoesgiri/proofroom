@@ -256,8 +256,8 @@ export function TickmarkLegend({
     <aside
       aria-label="Tie-out mark legend"
       className={cn(
-        "rounded-md border border-rule bg-paper",
-        compact ? "p-3.5" : "p-4",
+        "rounded-[12px] border border-rule bg-paper",
+        compact ? "p-4" : "p-5",
         className,
       )}
     >

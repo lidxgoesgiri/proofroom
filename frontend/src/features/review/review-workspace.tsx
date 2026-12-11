@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ensureCoreGsap, Flip, useGSAP } from "@/lib/motion/gsap";
 import { MOTION } from "@/lib/motion/tokens";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
@@ -19,6 +20,7 @@ import {
   isCheckpointProblem,
   runDemoDataRoom,
 } from "@/lib/api/client";
+import { formatFactName, formatPeriod } from "@/lib/api/format";
 import type { CheckpointProblem, Decision, Problem } from "@/lib/api/types";
 import {
   getEmptyDecisionsSnapshot,
@@ -29,8 +31,8 @@ import {
   saveRun,
   subscribeRunStore,
 } from "@/lib/store/run-store";
-import { AppHeader, type AppStep } from "@/components/app-header";
-import { TickmarkLegend } from "@/components/tickmarks";
+import { SiteNavbar } from "@/components/site-navbar";
+import { FounderTickMark, TickmarkLegend } from "@/components/tickmarks";
 import { Button } from "@/components/ui/button";
 import { ConflictCard } from "@/features/review/conflict-card";
 import { ExportGate } from "@/features/review/export-gate";
@@ -59,15 +61,8 @@ export function ReviewWorkspace() {
     null,
   );
 
-  const openConflictId = useMemo(() => {
-    if (selectedConflictId !== undefined) return selectedConflictId;
-    if (!run || run.conflicts.length === 0) return null;
-    const firstOpen = run.conflicts.find((c) => !decisions[c.id]);
-    return firstOpen?.id ?? run.conflicts[0].id;
-  }, [selectedConflictId, run, decisions]);
-
   const listScopeRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const inspectorCardRef = useRef<HTMLElement | null>(null);
   const flipStateRef = useRef<Flip.FlipState | null>(null);
 
   // Sort: undecided first (critical before warning), then decided rows below
@@ -95,6 +90,20 @@ export function ReviewWorkspace() {
     });
   }, [orderedConflicts, decisions, filter]);
 
+  const activeConflict = useMemo(() => {
+    if (filteredConflicts.length === 0) return null;
+    if (selectedConflictId) {
+      const match = filteredConflicts.find((c) => c.id === selectedConflictId);
+      if (match) return match;
+    }
+    const firstOpen = filteredConflicts.find((c) => !decisions[c.id]);
+    return firstOpen ?? filteredConflicts[0];
+  }, [filteredConflicts, selectedConflictId, decisions]);
+
+  const activeIndex = activeConflict
+    ? filteredConflicts.findIndex((c) => c.id === activeConflict.id)
+    : -1;
+
   const criticalConflicts = useMemo(
     () => (run ? run.conflicts.filter((c) => c.severity === "critical") : []),
     [run],
@@ -118,16 +127,16 @@ export function ReviewWorkspace() {
     [warningConflicts, decisions],
   );
 
-  // Stagger first 8 conflict cards on initial render; items 9+ appear immediately
+  // Subtle initial queue stagger (capped at first 8 rows)
   useGSAP(
     () => {
       if (reducedMotion || viewMode !== "decide" || !listScopeRef.current) return;
       const { gsap } = ensureCoreGsap();
-      const cards = gsap.utils.toArray<HTMLElement>(
+      const rows = gsap.utils.toArray<HTMLElement>(
         "[data-conflict-card]",
         listScopeRef.current,
       );
-      const firstEight = cards.slice(0, MOTION.stagger.maxItems);
+      const firstEight = rows.slice(0, MOTION.stagger.maxItems);
       if (firstEight.length === 0) return;
 
       gsap.from(firstEight, {
@@ -142,7 +151,7 @@ export function ReviewWorkspace() {
     { scope: listScopeRef, dependencies: [run?.run_id, viewMode, reducedMotion] },
   );
 
-  // Apply GSAP Flip when card expands/collapses or list reorders after a decision
+  // Smooth GSAP Flip when a decided conflict slides to the bottom of the queue
   useLayoutEffect(() => {
     if (!flipStateRef.current) return;
     const state = flipStateRef.current;
@@ -164,7 +173,7 @@ export function ReviewWorkspace() {
         }
       },
     });
-  }, [orderedConflicts, openConflictId, reducedMotion]);
+  }, [orderedConflicts, reducedMotion]);
 
   const captureFlipState = useCallback(() => {
     if (reducedMotion || !listScopeRef.current) return;
@@ -175,30 +184,26 @@ export function ReviewWorkspace() {
     }
   }, [reducedMotion]);
 
-  const handleToggleCard = useCallback(
-    (id: string) => {
-      captureFlipState();
-      setSelectedConflictId((prev) => {
-        const current = prev === undefined ? openConflictId : prev;
-        return current === id ? null : id;
-      });
-    },
-    [captureFlipState, openConflictId],
-  );
-
   const handleDecide = useCallback(
     (decision: Decision) => {
       captureFlipState();
       setGateProblem(null);
       const next = { ...decisions, [decision.conflict_id]: decision };
       saveDecisions(next);
+
       if (run) {
-        const nextOpen = run.conflicts.find(
+        // Advance smoothly to the next open critical conflict, or next open conflict
+        const nextOpenCritical = run.conflicts.find(
+          (c) =>
+            c.id !== decision.conflict_id &&
+            c.severity === "critical" &&
+            !next[c.id],
+        );
+        const nextOpenAny = run.conflicts.find(
           (c) => c.id !== decision.conflict_id && !next[c.id],
         );
-        setSelectedConflictId(nextOpen ? nextOpen.id : null);
-      } else {
-        setSelectedConflictId(null);
+        const target = nextOpenCritical ?? nextOpenAny;
+        setSelectedConflictId(target ? target.id : decision.conflict_id);
       }
     },
     [captureFlipState, decisions, run],
@@ -226,12 +231,11 @@ export function ReviewWorkspace() {
             setViewMode("decide");
             setSelectedConflictId(targetId);
             window.setTimeout(() => {
-              const el = cardRefs.current[targetId];
-              el?.scrollIntoView({
+              inspectorCardRef.current?.scrollIntoView({
                 behavior: reducedMotion ? "auto" : "smooth",
                 block: "center",
               });
-              el?.focus();
+              inspectorCardRef.current?.focus();
             }, 60);
           }
         }
@@ -259,9 +263,11 @@ export function ReviewWorkspace() {
     }
   };
 
-  const handleHeaderStep = (step: AppStep) => {
-    if (step === "check") setViewMode("check");
-    if (step === "decide") setViewMode("decide");
+  const handleStepConflict = (delta: -1 | 1) => {
+    if (filteredConflicts.length === 0 || activeIndex < 0) return;
+    const nextIdx =
+      (activeIndex + delta + filteredConflicts.length) % filteredConflicts.length;
+    setSelectedConflictId(filteredConflicts[nextIdx].id);
   };
 
   return (
@@ -270,22 +276,21 @@ export function ReviewWorkspace() {
         Skip to review
       </a>
 
-      <AppHeader
-        activeStep={viewMode}
+      <SiteNavbar
+        context="review"
         runId={run?.run_id}
         usage={run?.usage}
         factCount={run?.facts.length}
-        onStepSelect={run ? handleHeaderStep : undefined}
       />
 
       <main id="review-main" className="flex-1 py-8 md:py-10">
-        <div className="workpaper-container">
+        <div className="workpaper-container space-y-6">
           {!run ? (
             <section className="workpaper-sheet max-w-xl p-6 sm:p-8 space-y-4">
-              <h1 className="font-display text-[31px] font-bold text-ink">
+              <h1 className="font-editorial text-[36px] text-ink">
                 No active data room run
               </h1>
-              <p className="prose-measure text-[16px] text-graphite">
+              <p className="prose-measure text-[15.5px] text-graphite">
                 Start with the fictional Brindille SAS demo data room, or upload your own
                 cap table, financial model, deck, and investor updates.
               </p>
@@ -298,165 +303,295 @@ export function ReviewWorkspace() {
                   {demoLoading ? "Loading demo…" : "Try the demo"}
                 </Button>
                 <Link
-                  href="/#start"
-                  className="pr-pressable pr-hover-ink inline-flex min-h-[44px] items-center justify-center rounded-[5px] border border-field bg-paper px-5 py-2.5 text-[16px] font-medium text-ink no-underline"
+                  href="/workspace"
+                  className="pr-pressable pr-hover-ink pr-hover-surface inline-flex min-h-[40px] items-center justify-center rounded-full border border-rule bg-paper px-5 py-2 text-[14px] font-medium text-ink no-underline"
                 >
-                  Upload your files
+                  Open Workspace
                 </Link>
               </div>
             </section>
           ) : (
-            <div className="workpaper-grid items-start">
-              {/* Columns 1–8: Conflict Checkpoint Cards or Facts Ledger */}
-              <div className="workpaper-main space-y-5">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  <div className="space-y-1">
-                    <h1 className="font-display text-[31px] font-bold text-ink sm:text-[39px]">
-                      {viewMode === "check"
-                        ? "Extracted facts and quotes"
-                        : "Resolve contradicting numbers"}
-                    </h1>
-                    <p className="prose-measure text-[15px] text-graphite">
-                      {viewMode === "check"
-                        ? "Every fact read from your four files, normalized by code with verbatim quotes."
-                        : "Nothing is preselected. Pick the verified value and attach the supporting document for each critical conflict."}
-                    </p>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Button
-                      variant={viewMode === "decide" ? "primary" : "secondary"}
-                      size="sm"
-                      onClick={() => setViewMode("decide")}
-                    >
-                      Conflicts ({run.conflicts.length})
-                    </Button>
-                    <Button
-                      variant={viewMode === "check" ? "primary" : "secondary"}
-                      size="sm"
-                      onClick={() => setViewMode("check")}
-                    >
-                      Facts ({run.facts.length})
-                    </Button>
-                  </div>
+            <>
+              {/* Top Heading + View Switcher */}
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="space-y-1.5">
+                  <h1 className="font-editorial text-[38px] text-ink sm:text-[46px]">
+                    {viewMode === "check"
+                      ? "Extracted facts and quotes"
+                      : "Resolve contradicting numbers"}
+                  </h1>
+                  <p className="prose-measure text-[15px] text-graphite">
+                    {viewMode === "check"
+                      ? "Every fact read from your four files, normalized by code with verbatim quotes."
+                      : "Nothing is preselected. Pick the verified value and attach the supporting document for each critical conflict."}
+                  </p>
                 </div>
 
-                {viewMode === "check" ? (
-                  <FactsLedger facts={run.facts} />
-                ) : (
-                  <>
-                    {/* Filter controls */}
-                    <div
-                      role="tablist"
-                      aria-label="Filter conflicts"
-                      className="flex flex-wrap gap-2"
-                    >
-                      {(
-                        [
-                          { id: "all", label: `All (${run.conflicts.length})` },
-                          { id: "critical", label: `Critical (${criticalConflicts.length})` },
-                          { id: "warning", label: `Warnings (${warningConflicts.length})` },
-                          {
-                            id: "open",
-                            label: `Open (${run.conflicts.length - Object.keys(decisions).length})`,
-                          },
-                          {
-                            id: "decided",
-                            label: `Decided (${Object.keys(decisions).length})`,
-                          },
-                        ] as const
-                      ).map((tab) => {
-                        const active = filter === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={active}
-                            onClick={() => setFilter(tab.id)}
-                            className={`pr-pressable min-h-[40px] rounded-[5px] border px-3.5 text-[14px] font-medium tabular-nums cursor-pointer ${
-                              active
-                                ? "border-ink bg-ink text-paper"
-                                : "border-field bg-paper text-ink pr-hover-ink"
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        );
-                      })}
+                <div className="inline-flex rounded-full border border-rule bg-paper p-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("decide")}
+                    className={`pr-pressable inline-flex min-h-[34px] items-center rounded-full px-4 text-[13px] font-medium tabular-nums cursor-pointer transition-colors ${
+                      viewMode === "decide"
+                        ? "bg-ink text-sheet"
+                        : "text-graphite hover:text-ink"
+                    }`}
+                  >
+                    Conflicts ({run.conflicts.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("check")}
+                    className={`pr-pressable inline-flex min-h-[34px] items-center rounded-full px-4 text-[13px] font-medium tabular-nums cursor-pointer transition-colors ${
+                      viewMode === "check"
+                        ? "bg-ink text-sheet"
+                        : "text-graphite hover:text-ink"
+                    }`}
+                  >
+                    Facts ({run.facts.length})
+                  </button>
+                </div>
+              </div>
+
+              {/* Full-Width Compact Export Gate Command Bar */}
+              <ExportGate
+                criticalTotal={criticalConflicts.length}
+                criticalLeft={criticalLeft}
+                warningsTotal={warningConflicts.length}
+                warningsDecided={warningsDecided}
+                exporting={exporting}
+                gateProblem={gateProblem}
+                onExport={handleExport}
+              />
+
+              {viewMode === "check" ? (
+                <FactsLedger facts={run.facts} />
+              ) : run.conflicts.length === 0 ? (
+                <section className="workpaper-sheet p-7 space-y-2">
+                  <h2 className="font-display text-[22px] text-tick">
+                    No contradictions found
+                  </h2>
+                  <p className="text-[15px] text-graphite">
+                    All nine deterministic rules passed across the uploaded files. You
+                    can export the verified fact sheet now.
+                  </p>
+                </section>
+              ) : (
+                /* Master-Detail Split-Pane Audit Workbench */
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                  {/* Left Queue (4 cols): Filterable Sticky Conflict List */}
+                  <aside className="workpaper-sheet overflow-hidden lg:sticky lg:top-[84px] lg:col-span-4">
+                    <div className="border-b border-rule bg-sheet-raised/70 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="font-mono text-[11.5px] text-muted">
+                          Conflict queue
+                        </span>
+                        <span className="font-mono text-[11.5px] tabular-nums text-muted">
+                          {filteredConflicts.length} shown
+                        </span>
+                      </div>
+
+                      <div
+                        role="tablist"
+                        aria-label="Filter conflicts"
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {(
+                          [
+                            { id: "all", label: `All ${run.conflicts.length}` },
+                            { id: "critical", label: `Critical ${criticalConflicts.length}` },
+                            { id: "warning", label: `Warn ${warningConflicts.length}` },
+                            {
+                              id: "open",
+                              label: `Open ${run.conflicts.length - Object.keys(decisions).length}`,
+                            },
+                            {
+                              id: "decided",
+                              label: `Done ${Object.keys(decisions).length}`,
+                            },
+                          ] as const
+                        ).map((tab) => {
+                          const active = filter === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setFilter(tab.id)}
+                              className={`pr-pressable min-h-[30px] rounded-full border px-2.5 text-[12px] font-medium tabular-nums cursor-pointer ${
+                                active
+                                  ? "border-ink bg-ink text-sheet"
+                                  : "border-rule bg-paper text-graphite hover:text-ink"
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    {run.conflicts.length === 0 ? (
-                      <section className="workpaper-sheet p-6 space-y-2">
-                        <h2 className="font-display text-[25px] font-bold text-tick">
-                          No contradictions found
-                        </h2>
-                        <p className="text-[15px] text-graphite">
-                          All nine deterministic rules passed across the uploaded files. You
-                          can export the verified fact sheet now.
-                        </p>
-                      </section>
-                    ) : filteredConflicts.length === 0 ? (
-                      <section className="workpaper-sheet p-6 space-y-3">
-                        <p className="text-[15px] text-graphite">
-                          No conflicts match the current filter.
+                    {filteredConflicts.length === 0 ? (
+                      <div className="p-5 space-y-3 text-center">
+                        <p className="text-[13.5px] text-graphite">
+                          No conflicts match this filter.
                         </p>
                         <Button
                           variant="secondary"
                           size="sm"
                           onClick={() => setFilter("all")}
                         >
-                          Show all conflicts
+                          Show all
                         </Button>
-                      </section>
+                      </div>
                     ) : (
-                      <div ref={listScopeRef} className="space-y-3">
-                        {filteredConflicts.map((conflict) => (
-                          <ConflictCard
-                            key={conflict.id}
-                            run={run}
-                            conflict={conflict}
-                            decision={decisions[conflict.id]}
-                            isOpen={openConflictId === conflict.id}
-                            onToggleOpen={() => handleToggleCard(conflict.id)}
-                            onDecide={handleDecide}
-                            cardRef={(el) => {
-                              cardRefs.current[conflict.id] = el;
-                            }}
-                          />
-                        ))}
+                      <div
+                        ref={listScopeRef}
+                        className="max-h-[300px] divide-y divide-rule overflow-y-auto lg:max-h-[calc(100vh-250px)]"
+                      >
+                        {filteredConflicts.map((conflict) => {
+                          const dec = decisions[conflict.id];
+                          const isDecided = Boolean(dec);
+                          const isDeferred = dec?.type === "defer";
+                          const isSelected = activeConflict?.id === conflict.id;
+
+                          return (
+                            <button
+                              key={conflict.id}
+                              type="button"
+                              data-conflict-card={conflict.id}
+                              data-decided={isDecided ? "true" : "false"}
+                              aria-current={isSelected ? "true" : undefined}
+                              onClick={() => setSelectedConflictId(conflict.id)}
+                              className={`flex w-full items-start justify-between gap-2.5 border-l-2 px-4 py-3 text-left cursor-pointer transition-colors ${
+                                isSelected
+                                  ? "border-l-ink bg-sheet-raised"
+                                  : "border-l-transparent bg-paper pr-hover-surface"
+                              }`}
+                            >
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex items-center gap-2">
+                                  {isDecided && !isDeferred ? (
+                                    <FounderTickMark size={15} />
+                                  ) : (
+                                    <span
+                                      aria-hidden="true"
+                                      className={`h-2 w-2 shrink-0 rounded-full ${
+                                        isDeferred
+                                          ? "bg-muted"
+                                          : conflict.severity === "critical"
+                                            ? "bg-redline"
+                                            : "bg-graphite"
+                                      }`}
+                                    />
+                                  )}
+                                  <span className="font-mono text-[11.5px] text-muted">
+                                    {conflict.id}
+                                  </span>
+                                  <span className="truncate text-[13.5px] font-medium text-ink">
+                                    {formatFactName(conflict.fact)}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 pl-4 font-mono text-[11px] text-muted">
+                                  <span>{conflict.rule}</span>
+                                  <span>·</span>
+                                  <span className="tabular-nums">
+                                    {formatPeriod(conflict.as_of)}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`mt-0.5 shrink-0 font-mono text-[11px] ${
+                                  isDecided && !isDeferred
+                                    ? "text-tick"
+                                    : conflict.severity === "critical"
+                                      ? "text-redline"
+                                      : "text-muted"
+                                }`}
+                              >
+                                {isDecided
+                                  ? isDeferred
+                                    ? "Deferred"
+                                    : "Done"
+                                  : conflict.severity === "critical"
+                                    ? "Critical"
+                                    : "Warn"}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
-                  </>
-                )}
-              </div>
+                  </aside>
 
-              {/* Columns 9–12: Sticky Export Gate + Legend + Not Checked */}
-              <div className="workpaper-margin space-y-5 md:sticky md:top-20">
-                <ExportGate
-                  criticalTotal={criticalConflicts.length}
-                  criticalLeft={criticalLeft}
-                  warningsTotal={warningConflicts.length}
-                  warningsDecided={warningsDecided}
-                  exporting={exporting}
-                  gateProblem={gateProblem}
-                  onExport={handleExport}
-                />
+                  {/* Right Inspector Stage (8 cols): Active Conflict Detail + Audit Reference */}
+                  <div className="space-y-5 lg:col-span-8">
+                    {activeConflict ? (
+                      <>
+                        {/* Inspector Navigation Bar */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[12px] tabular-nums text-muted">
+                            Inspecting {activeIndex + 1} of {filteredConflicts.length}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleStepConflict(-1)}
+                              disabled={filteredConflicts.length <= 1}
+                            >
+                              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Previous</span>
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleStepConflict(1)}
+                              disabled={filteredConflicts.length <= 1}
+                            >
+                              <span>Next</span>
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
 
-                <TickmarkLegend compact />
+                        <ConflictCard
+                          key={activeConflict.id}
+                          mode="inspector"
+                          run={run}
+                          conflict={activeConflict}
+                          decision={decisions[activeConflict.id]}
+                          isOpen
+                          onToggleOpen={() => {}}
+                          onDecide={handleDecide}
+                          cardRef={(el) => {
+                            inspectorCardRef.current = el;
+                          }}
+                        />
+                      </>
+                    ) : null}
 
-                <aside className="rounded-md border border-rule bg-paper p-3.5 text-[13px] text-graphite space-y-2">
-                  <h2 className="font-display text-[16px] font-semibold text-ink">
-                    Not checked
-                  </h2>
-                  <ul className="list-disc space-y-1 pl-4">
-                    {run.not_checked.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </aside>
-              </div>
-            </div>
+                    {/* Reference Footer: Legend & Not Checked side-by-side */}
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                      <TickmarkLegend compact />
+                      <aside className="workpaper-sheet p-4 text-[13px] text-graphite space-y-2">
+                        <h2 className="font-display text-[16px] text-ink">
+                          Not checked
+                        </h2>
+                        <ul className="list-disc space-y-1 pl-4">
+                          {run.not_checked.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </aside>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>

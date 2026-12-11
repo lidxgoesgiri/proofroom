@@ -73,6 +73,7 @@ export function ConflictCard({
   onToggleOpen,
   onDecide,
   cardRef,
+  mode = "accordion",
 }: {
   run: RunResult;
   conflict: Conflict;
@@ -81,9 +82,12 @@ export function ConflictCard({
   onToggleOpen: () => void;
   onDecide: (decision: Decision) => void;
   cardRef?: React.Ref<HTMLElement>;
+  mode?: "accordion" | "inspector";
 }) {
   const { reducedMotion } = useMotionMode();
   const baseId = useId();
+  const isInspector = mode === "inspector";
+  const bodyVisible = isInspector || isOpen;
 
   const [selection, setSelection] = useState<RadioSelection>(() =>
     initialSelection(conflict, decision),
@@ -122,7 +126,7 @@ export function ConflictCard({
   const isDecided = Boolean(decision);
   const isDeferred = decision?.type === "defer";
 
-  // Animate green founder checkmark stroke once a decision is recorded
+  // Animate emerald founder checkmark stroke once a decision is recorded
   useEffect(() => {
     if (!decision || isDeferred || reducedMotion) return;
     const circle = tickCircleRef.current;
@@ -149,7 +153,7 @@ export function ConflictCard({
   }, [decision, isDeferred, reducedMotion]);
 
   const previewDraft: Decision | null = (() => {
-    if (!isOpen) return null;
+    if (!bodyVisible) return null;
     if (selection.kind === "option") {
       return {
         conflict_id: conflict.id,
@@ -288,7 +292,6 @@ export function ConflictCard({
     });
   };
 
-  // Compute baseline conflicting value to show strike-through delta in impact preview
   const displacedOption =
     activePreview && activePreview.resolved_value !== null
       ? conflict.options.find(
@@ -316,95 +319,112 @@ export function ConflictCard({
   const reasonId = `${baseId}-reason`;
   const enterValId = `${baseId}-enter-value`;
 
+  const headerInner = (
+    <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {isDecided && !isDeferred ? (
+          <FounderTickMark
+            size={20}
+            circleRef={tickCircleRef}
+            checkRef={tickCheckRef}
+          />
+        ) : (
+          <ConflictInequalityMark size={20} />
+        )}
+
+        <span className="font-mono text-[12.5px] font-medium text-muted">
+          {conflict.id}
+        </span>
+
+        <h3 className="font-display text-[20px] text-ink">
+          {formatFactName(conflict.fact)}
+        </h3>
+
+        <span className="font-mono text-[12px] tabular-nums text-muted">
+          {formatPeriod(conflict.as_of)}
+        </span>
+
+        {isDecided ? (
+          <Badge tone={isDeferred ? "neutral" : "tick"}>
+            {isDeferred ? "Deferred" : "Decided"}
+          </Badge>
+        ) : (
+          <Badge tone={conflict.severity === "critical" ? "redline" : "neutral"}>
+            {conflict.severity === "critical" ? "Critical" : "Warning"} · {conflict.rule}
+          </Badge>
+        )}
+      </div>
+
+      <p className="text-[13.5px] leading-[1.5] text-graphite tabular-nums">
+        {isDecided && summaryDecisionText ? summaryDecisionText : conflict.detail}
+      </p>
+    </div>
+  );
+
   return (
     <article
       ref={cardRef}
       id={`conflict-${conflict.id}`}
-      data-conflict-card={conflict.id}
+      data-conflict-card={isInspector ? undefined : conflict.id}
       data-decided={isDecided ? "true" : "false"}
       tabIndex={-1}
       className={`workpaper-sheet pr-border-transition overflow-hidden ${
         isDecided && !isDeferred
-          ? "border-tick"
+          ? "border-tick/50"
           : conflict.severity === "critical"
-            ? "border-field"
+            ? "border-rule-strong"
             : "border-rule"
       }`}
     >
-      {/* Card Header Row — always clickable to expand/collapse */}
-      <button
-        type="button"
-        onClick={onToggleOpen}
-        aria-expanded={isOpen}
-        aria-controls={`${baseId}-panel`}
-        className={`pr-hover-surface flex w-full min-h-[60px] items-start justify-between gap-3 px-4 py-3.5 text-left cursor-pointer sm:px-5 ${
-          isDecided && !isDeferred ? "bg-tick-tint" : "bg-paper"
-        }`}
-      >
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {isDecided && !isDeferred ? (
-              <FounderTickMark
-                size={20}
-                circleRef={tickCircleRef}
-                checkRef={tickCheckRef}
-              />
-            ) : (
-              <ConflictInequalityMark size={20} />
-            )}
-
-            <span className="font-mono text-[13px] font-semibold text-graphite">
-              {conflict.id}
-            </span>
-
-            <h3 className="font-display text-[20px] font-bold text-ink">
-              {formatFactName(conflict.fact)}
-            </h3>
-
-            <span className="text-[13px] tabular-nums text-graphite">
-              {formatPeriod(conflict.as_of)}
-            </span>
-
-            {isDecided ? (
-              <Badge tone={isDeferred ? "neutral" : "tick"}>
-                {isDeferred ? "Deferred" : "Decided"}
-              </Badge>
-            ) : (
-              <Badge tone={conflict.severity === "critical" ? "redline" : "neutral"}>
-                {conflict.severity === "critical" ? "Critical" : "Warning"} · {conflict.rule}
-              </Badge>
-            )}
-          </div>
-
-          <p className="text-[14px] leading-[1.45] text-graphite tabular-nums">
-            {isDecided && summaryDecisionText ? summaryDecisionText : conflict.detail}
-          </p>
-        </div>
-
-        <span
-          aria-hidden="true"
-          className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-graphite"
+      {/* Header: static inspector banner OR accordion button */}
+      {isInspector ? (
+        <div
+          className={`flex items-start justify-between gap-3 px-5 py-4 sm:px-6 sm:py-5 ${
+            isDecided && !isDeferred ? "bg-tick-tint" : "bg-sheet-raised/70"
+          }`}
         >
-          {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </span>
-      </button>
+          {headerInner}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onToggleOpen}
+          aria-expanded={isOpen}
+          aria-controls={`${baseId}-panel`}
+          className={`pr-hover-surface flex w-full min-h-[60px] items-start justify-between gap-3 px-4 py-3.5 text-left cursor-pointer sm:px-5 ${
+            isDecided && !isDeferred ? "bg-tick-tint" : "bg-paper"
+          }`}
+        >
+          {headerInner}
+          <span
+            aria-hidden="true"
+            className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-graphite"
+          >
+            {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </span>
+        </button>
+      )}
 
-      {/* Expanded Checkpoint Body */}
-      {isOpen ? (
+      {/* Checkpoint Body */}
+      {bodyVisible ? (
         <div
           id={`${baseId}-panel`}
-          className="pr-reveal-up border-t border-rule bg-paper px-4 py-5 sm:px-5"
+          className="pr-reveal-up border-t border-rule bg-paper px-5 py-5 sm:px-6 sm:py-6"
         >
-          <p className="text-[13px] text-graphite">
-            <strong className="font-semibold text-ink">{conflict.rule}:</strong>{" "}
-            {formatRuleDescription(conflict.rule)}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-rule bg-sheet-raised/60 px-3.5 py-2.5 text-[12.5px]">
+            <p className="text-graphite">
+              <strong className="font-mono font-medium text-ink">{conflict.rule}</strong>
+              {" — "}
+              {formatRuleDescription(conflict.rule)}
+            </p>
+            <span className="font-mono text-[11.5px] text-muted">No default selected</span>
+          </div>
 
-          <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-6">
             {/* Conflicting Values Side-by-Side (NO default selected) */}
-            <fieldset className="space-y-2.5">
-              <legend className="text-[14px] font-semibold text-ink">
-                Choose the verified value (listed by document, no default)
+            <fieldset className="space-y-3">
+              <legend className="text-[13.5px] font-semibold text-ink">
+                Choose the verified value (listed by document)
               </legend>
 
               {fieldError?.target === "option" ? (
@@ -413,7 +433,7 @@ export function ConflictCard({
                 </p>
               ) : null}
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {conflict.options.map((opt, idx) => {
                   const selected =
                     selection.kind === "option" && selection.index === idx;
@@ -425,7 +445,7 @@ export function ConflictCard({
                       key={`${opt.fact_id}-${opt.derived ? "d" : "s"}-${idx}`}
                       htmlFor={radioId}
                       data-selected={selected ? "true" : "false"}
-                      className="pr-option-row flex min-h-[44px] cursor-pointer flex-col justify-between gap-2 rounded-[5px] p-3.5"
+                      className="pr-option-row flex min-h-[44px] cursor-pointer flex-col justify-between gap-3 p-4"
                     >
                       <div className="flex items-start gap-2.5">
                         <input
@@ -438,28 +458,32 @@ export function ConflictCard({
                             setSelection({ kind: "option", index: idx, option: opt });
                             if (fieldError?.target === "option") setFieldError(null);
                           }}
-                          className="mt-1 h-4 w-4 shrink-0 accent-ink"
+                          className="mt-1.5 h-4 w-4 shrink-0 accent-ink"
                         />
-                        <div className="min-w-0 flex-1 space-y-1">
+                        <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="font-display text-[22px] font-bold tabular-nums text-ink">
+                            <span className="font-mono text-[24px] font-medium tracking-tight tabular-nums text-ink">
                               {formatValue(opt.value, conflict.unit)}
                             </span>
                             <SourceBadge code={code} />
                           </div>
-                          <p className="text-[13px] font-medium text-ink">
+                          <p className="font-mono text-[12px] text-graphite">
                             {opt.doc} · {opt.location}
                           </p>
-                          {opt.derived && opt.formula ? (
-                            <p className="text-[12px] tabular-nums text-graphite">
-                              Computed: {opt.formula}
-                            </p>
-                          ) : (
-                            <p className="flex items-start gap-1 text-[12px] text-graphite">
-                              <QuoteVerifiedMark className="mt-0.5 h-3.5 w-3.5" />
-                              <span>“{opt.quote}”</span>
-                            </p>
-                          )}
+                          <div className="rounded-[6px] border border-rule bg-sheet px-2.5 py-2 text-[12px] text-graphite">
+                            {opt.derived && opt.formula ? (
+                              <span className="font-mono tabular-nums text-ink">
+                                Computed: {opt.formula}
+                              </span>
+                            ) : (
+                              <span className="flex items-start gap-1.5">
+                                <QuoteVerifiedMark className="mt-0.5 h-3.5 w-3.5" />
+                                <mark className="rounded-[2px] bg-highlight px-1 text-ink">
+                                  “{opt.quote}”
+                                </mark>
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </label>
@@ -467,16 +491,16 @@ export function ConflictCard({
                 })}
               </div>
 
-              {/* Additional Founder Options: Enter another value / Definition difference / Defer (warning only) */}
+              {/* Additional Founder Options */}
               <div className="space-y-2 pt-1">
                 {/* Enter another value */}
                 <div
                   data-selected={selection.kind === "enter_value" ? "true" : "false"}
-                  className="pr-option-row rounded-[5px] p-3"
+                  className="pr-option-row p-3.5"
                 >
                   <label
                     htmlFor={`${baseId}-enter-radio`}
-                    className="flex min-h-[32px] cursor-pointer items-center gap-2.5 text-[14px] font-medium text-ink"
+                    className="flex min-h-[30px] cursor-pointer items-center gap-2.5 text-[13.5px] font-medium text-ink"
                   >
                     <input
                       id={`${baseId}-enter-radio`}
@@ -493,7 +517,7 @@ export function ConflictCard({
                   </label>
 
                   {selection.kind === "enter_value" ? (
-                    <div className="mt-2.5 pl-6 space-y-1">
+                    <div className="mt-2.5 pl-6 space-y-1.5">
                       <label htmlFor={enterValId} className="sr-only">
                         Custom value in {conflict.unit}
                       </label>
@@ -511,8 +535,8 @@ export function ConflictCard({
                         }}
                         placeholder="504000"
                         aria-invalid={fieldError?.target === "value" ? "true" : undefined}
-                        className={`w-full max-w-xs min-h-[44px] rounded-[5px] border bg-paper px-3 py-2 text-[16px] tabular-nums text-ink ${
-                          fieldError?.target === "value" ? "border-redline" : "border-field"
+                        className={`w-full max-w-xs min-h-[42px] rounded-[10px] border bg-sheet px-3.5 py-2 font-mono text-[16px] tabular-nums text-ink placeholder:text-muted sm:text-[14.5px] ${
+                          fieldError?.target === "value" ? "border-redline" : "border-rule-strong"
                         }`}
                       />
                       {fieldError?.target === "value" ? (
@@ -529,11 +553,11 @@ export function ConflictCard({
                   data-selected={
                     selection.kind === "definition_difference" ? "true" : "false"
                   }
-                  className="pr-option-row rounded-[5px] p-3"
+                  className="pr-option-row p-3.5"
                 >
                   <label
                     htmlFor={`${baseId}-def-radio`}
-                    className="flex min-h-[32px] cursor-pointer items-center gap-2.5 text-[14px] font-medium text-ink"
+                    className="flex min-h-[30px] cursor-pointer items-center gap-2.5 text-[13.5px] font-medium text-ink"
                   >
                     <input
                       id={`${baseId}-def-radio`}
@@ -557,7 +581,7 @@ export function ConflictCard({
                           <div key={`${opt.fact_id}-${idx}`} className="space-y-1">
                             <label
                               htmlFor={defInputId}
-                              className="block text-[13px] font-medium text-ink tabular-nums"
+                              className="block font-mono text-[12.5px] text-graphite tabular-nums"
                             >
                               {formatValue(opt.value, conflict.unit)} ({opt.doc}, {opt.location})
                             </label>
@@ -575,7 +599,7 @@ export function ConflictCard({
                                 if (fieldError?.target === "definitions") setFieldError(null);
                               }}
                               placeholder="e.g. Contracted ARR vs run-rate MRR × 12…"
-                              className="w-full min-h-[44px] rounded-[5px] border border-field bg-paper px-3 py-2 text-[16px] text-ink"
+                              className="w-full min-h-[42px] rounded-[10px] border border-rule-strong bg-sheet px-3.5 py-2 text-[16px] text-ink placeholder:text-muted sm:text-[14.5px]"
                             />
                           </div>
                         );
@@ -593,11 +617,11 @@ export function ConflictCard({
                 {conflict.severity === "warning" ? (
                   <div
                     data-selected={selection.kind === "defer" ? "true" : "false"}
-                    className="pr-option-row rounded-[5px] p-3"
+                    className="pr-option-row p-3.5"
                   >
                     <label
                       htmlFor={`${baseId}-defer-radio`}
-                      className="flex min-h-[32px] cursor-pointer items-center gap-2.5 text-[14px] font-medium text-ink"
+                      className="flex min-h-[30px] cursor-pointer items-center gap-2.5 text-[13.5px] font-medium text-ink"
                     >
                       <input
                         id={`${baseId}-defer-radio`}
@@ -619,13 +643,13 @@ export function ConflictCard({
 
             {/* Live Impact Preview (POST /api/v1/runs/preview) */}
             {activePreviewLoading ? (
-              <p className="text-[13px] text-graphite">Calculating impact…</p>
+              <p className="font-mono text-[12.5px] text-muted">Calculating impact…</p>
             ) : activePreview && activePreview.resolved_value !== null ? (
-              <div className="pr-reveal-up rounded-[5px] border border-rule bg-sheet-raised p-4 space-y-2.5">
+              <div className="pr-reveal-up rounded-[12px] border border-rule bg-sheet-raised p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[13px] font-semibold text-ink">Impact preview</p>
+                  <p className="text-[12.5px] font-semibold text-ink">Impact preview</p>
                   {displacedOption ? (
-                    <Badge tone="neutral" className="tabular-nums">
+                    <Badge tone="neutral" className="font-mono tabular-nums">
                       {formatDelta(
                         displacedOption.value,
                         activePreview.resolved_value,
@@ -635,26 +659,26 @@ export function ConflictCard({
                   ) : null}
                 </div>
 
-                <div className="flex flex-wrap items-baseline gap-3 tabular-nums">
+                <div className="flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
                   {displacedOption ? (
-                    <span className="text-[15px] text-graphite line-through">
+                    <span className="text-[15px] text-muted line-through">
                       {formatValue(displacedOption.value, conflict.unit)}
                     </span>
                   ) : null}
-                  <span className="font-display text-[22px] font-bold text-ink">
+                  <span className="text-[22px] font-medium text-ink">
                     {formatValue(activePreview.resolved_value, conflict.unit)}
                   </span>
                 </div>
 
                 {activePreview.affected_facts.length > 0 ? (
-                  <div className="space-y-1 border-t border-rule pt-2 text-[13px]">
-                    <p className="font-medium text-graphite">Recomputed derived metrics</p>
+                  <div className="space-y-1.5 border-t border-rule pt-2.5 text-[12.5px]">
+                    <p className="font-medium text-muted">Recomputed derived metrics</p>
                     <ul className="space-y-1 tabular-nums text-ink">
                       {activePreview.affected_facts.map((af) => (
                         <li key={`${af.fact}-${af.as_of ?? ""}`}>
                           <strong>{formatFactName(af.fact)}:</strong>{" "}
-                          {formatValue(af.value, af.unit)}{" "}
-                          <span className="text-graphite">({af.formula})</span>
+                          <span className="font-mono">{formatValue(af.value, af.unit)}</span>{" "}
+                          <span className="font-mono text-muted">({af.formula})</span>
                         </li>
                       ))}
                     </ul>
@@ -662,17 +686,17 @@ export function ConflictCard({
                 ) : null}
 
                 {activePreview.documents_to_fix.length > 0 ? (
-                  <div className="space-y-1 border-t border-rule pt-2 text-[13px]">
-                    <p className="font-medium text-graphite">
+                  <div className="space-y-1.5 border-t border-rule pt-2.5 text-[12.5px]">
+                    <p className="font-medium text-muted">
                       Documents to update ({activePreview.documents_to_fix.length})
                     </p>
                     <ul className="space-y-1 text-ink">
                       {activePreview.documents_to_fix.map((fix, i) => (
                         <li key={`${fix.doc}-${fix.location}-${i}`}>
-                          <strong>
+                          <strong className="font-mono">
                             {fix.doc} ({fix.location}):
                           </strong>{" "}
-                          {fix.note}
+                          <span className="text-graphite">{fix.note}</span>
                         </li>
                       ))}
                     </ul>
@@ -681,16 +705,16 @@ export function ConflictCard({
               </div>
             ) : null}
 
-            {/* Evidence & Reason Fields (typing triggers zero animations) */}
+            {/* Evidence & Reason Fields */}
             {selection.kind !== "defer" ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="space-y-1 sm:col-span-2">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                <div className="space-y-1.5 sm:col-span-2">
                   <label
                     htmlFor={evidenceId}
-                    className="block text-[14px] font-semibold text-ink"
+                    className="block text-[13.5px] font-semibold text-ink"
                   >
                     Supporting evidence{" "}
-                    <span className="font-normal text-graphite">(required)</span>
+                    <span className="font-normal text-muted">(required)</span>
                   </label>
                   <input
                     ref={evidenceInputRef}
@@ -709,8 +733,8 @@ export function ConflictCard({
                     aria-describedby={
                       fieldError?.target === "evidence" ? evidenceErrId : undefined
                     }
-                    className={`pr-border-transition w-full min-h-[44px] rounded-[5px] border bg-paper px-3 py-2 text-[16px] text-ink ${
-                      fieldError?.target === "evidence" ? "border-redline" : "border-field"
+                    className={`pr-border-transition w-full min-h-[42px] rounded-[10px] border bg-sheet px-3.5 py-2 text-[16px] text-ink placeholder:text-muted sm:text-[14.5px] ${
+                      fieldError?.target === "evidence" ? "border-redline" : "border-rule-strong"
                     }`}
                   />
                   {fieldError?.target === "evidence" ? (
@@ -724,10 +748,10 @@ export function ConflictCard({
                   ) : null}
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label
                     htmlFor={evidenceKindId}
-                    className="block text-[14px] font-semibold text-ink"
+                    className="block text-[13.5px] font-semibold text-ink"
                   >
                     Evidence type
                   </label>
@@ -736,7 +760,7 @@ export function ConflictCard({
                     name="evidence_kind"
                     value={evidenceKind}
                     onChange={(e) => setEvidenceKind(e.target.value as EvidenceKind)}
-                    className="w-full min-h-[44px] rounded-[5px] border border-field bg-paper px-3 py-2 text-[16px] text-ink"
+                    className="w-full min-h-[42px] rounded-[10px] border border-rule-strong bg-sheet px-3 py-2 text-[16px] text-ink sm:text-[14.5px]"
                   >
                     {EVIDENCE_KINDS.map((k) => (
                       <option key={k.value} value={k.value}>
@@ -749,8 +773,8 @@ export function ConflictCard({
             ) : null}
 
             {/* Optional Note / Mandatory Defer Reason */}
-            <div className="space-y-1">
-              <label htmlFor={reasonId} className="block text-[14px] font-medium text-ink">
+            <div className="space-y-1.5">
+              <label htmlFor={reasonId} className="block text-[13.5px] font-medium text-ink">
                 {selection.kind === "defer"
                   ? "Reason for deferring (required)"
                   : "Founder note (optional)"}
@@ -772,8 +796,8 @@ export function ConflictCard({
                     : "Optional context for investors or teammates…"
                 }
                 aria-invalid={fieldError?.target === "reason" ? "true" : undefined}
-                className={`w-full rounded-[5px] border bg-paper px-3 py-2 text-[16px] text-ink ${
-                  fieldError?.target === "reason" ? "border-redline" : "border-field"
+                className={`w-full rounded-[10px] border bg-sheet px-3.5 py-2.5 text-[16px] text-ink placeholder:text-muted sm:text-[14.5px] ${
+                  fieldError?.target === "reason" ? "border-redline" : "border-rule-strong"
                 }`}
               />
               {fieldError?.target === "reason" ? (
@@ -783,11 +807,11 @@ export function ConflictCard({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-[13px] text-graphite">
-                Recorded in the signed decision log.
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
+              <span className="font-mono text-[12px] text-muted">
+                Recorded in signed decision log
               </span>
-              <Button type="submit" variant={isDecided ? "tick" : "primary"}>
+              <Button type="submit" variant={isDecided ? "tick" : "primary"} size="default">
                 {isDecided ? "Update decision" : "Decide"}
               </Button>
             </div>

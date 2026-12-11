@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
-import { StartPanel } from "@/features/landing/start-panel";
+import { UploadWorkbench } from "@/features/workspace/upload-workspace";
 
 function setupMatchMedia() {
   Object.defineProperty(window, "matchMedia", {
@@ -17,7 +17,7 @@ function setupMatchMedia() {
   });
 }
 
-describe("StartPanel validation and honest waiting panel (UI-08)", () => {
+describe("UploadWorkbench validation and honest waiting panel (UI-08)", () => {
   beforeEach(() => {
     setupMatchMedia();
   });
@@ -25,7 +25,7 @@ describe("StartPanel validation and honest waiting panel (UI-08)", () => {
   it("rejects unsupported file formats with a calm inline message", () => {
     render(
       <MotionPreferencesProvider>
-        <StartPanel onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
       </MotionPreferencesProvider>,
     );
 
@@ -44,7 +44,7 @@ describe("StartPanel validation and honest waiting panel (UI-08)", () => {
   it("rejects uploads larger than 4 MB", () => {
     render(
       <MotionPreferencesProvider>
-        <StartPanel onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
       </MotionPreferencesProvider>,
     );
 
@@ -62,7 +62,7 @@ describe("StartPanel validation and honest waiting panel (UI-08)", () => {
   it("renders an honest waiting panel with elapsed time and no fake completed stages", () => {
     render(
       <MotionPreferencesProvider>
-        <StartPanel onRunComplete={() => {}} onTryDemo={() => {}} demoLoading />
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading />
       </MotionPreferencesProvider>,
     );
 
