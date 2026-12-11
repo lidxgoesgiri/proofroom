@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { hasUnexportedDecisions } from "@/lib/store/run-store";
 
 /**
  * Screen-to-screen entrance transition: rises 8px while fading in over 280ms (--ease-out).
@@ -11,6 +12,15 @@ import { usePathname } from "next/navigation";
 export default function Template({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isLanding = pathname === "/";
+
+  // Decisions live only in this tab's sessionStorage until exported; let the browser warn before the tab closes.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (hasUnexportedDecisions()) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
 
   return (
     <div className={isLanding ? "flex flex-1 flex-col" : "pr-screen-enter flex flex-1 flex-col"}>

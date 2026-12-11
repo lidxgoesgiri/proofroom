@@ -254,4 +254,23 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
       }),
     );
   });
+
+  it("shows why the server rejected this decision at export", () => {
+    const why = "C-06 and C-02 give deck.md (Slide 3) different values: €504,000 vs €435,600.";
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+          serverMessages={[why]}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(why);
+  });
 });
+

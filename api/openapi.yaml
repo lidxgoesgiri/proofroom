@@ -162,7 +162,7 @@ paths:
       - checkpoint
       operationId: createExport
       summary: Run the checkpoint gate, then export
-      description: Returns 422 while any critical conflict lacks a decision or evidence.
+      description: Returns 422 while any critical conflict lacks a decision or evidence, or while two decisions give one document figure different values.
       requestBody:
         required: true
         content:

@@ -3,10 +3,11 @@
 import csv
 import io
 from datetime import UTC, datetime
+from itertools import combinations
 
 from app.checkpoint.model import Decision, DecisionLogEntry, ExportResult, FixItem, SheetRow
 from app.reconcile import impact
-from app.reconcile.rules import fmt
+from app.reconcile.rules import MODEL, Index, fmt
 from app.run.model import CATALOG, SHEET_KEYS, Conflict, Fact, RunResult
 
 DISCLAIMER = ("Proofroom checks that numbers agree across the documents you uploaded. It is not a legal, tax or "
@@ -61,7 +62,8 @@ def fact_sheet(run: RunResult, conflicts: list[Conflict], decisions: dict[str, D
     return rows
 
 
-def fix_list(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[FixItem]:
+def _all_fixes(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[FixItem]:
+    """Every document change each decision implies on its own; fix_list keeps one per figure."""
     out: list[FixItem] = []
     for c in conflicts:
         d = decisions.get(c.id)
@@ -77,6 +79,61 @@ def fix_list(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Dec
         value = _resolved(c, d)
         derived = impact.derived_facts(run.facts, c.fact, c.as_of, value) if value is not None else []
         out.extend(impact.documents_to_fix(run.facts, c, value, derived))
+    return out
+
+
+Figure = tuple[str, str, str, float]  # doc, location, fact, value the document states today
+
+
+def _settings(run: RunResult, conflicts: list[Conflict],
+              decisions: dict[str, Decision]) -> dict[Figure, list[tuple[str, int, str, float]]]:
+    """Every value a decision gives a document figure, as (month, rank, conflict id, value).
+
+    Rank 0: the figure is on the decided card. Rank 1: the value is recomputed from the decision.
+    """
+    def month(fact: str, as_of: str | None) -> str:
+        return "" if CATALOG[fact][2] else as_of or ""  # cap table facts have no month to compare
+
+    ix = Index(run.facts)
+    out: dict[Figure, list[tuple[str, int, str, float]]] = {}
+    for c in conflicts:
+        value = _resolved(c, decisions[c.id]) if c.id in decisions else None
+        if value is None:
+            continue
+        for o in c.options:
+            if not o.derived:
+                out.setdefault((o.doc, o.location, c.fact, o.value), []).append(
+                    (month(c.fact, c.as_of), 0, c.id, value))
+        for a in impact.derived_facts(run.facts, c.fact, c.as_of, value):
+            for f in ix.at(a.fact, a.as_of):
+                if f.source.doc != MODEL:
+                    out.setdefault((f.source.doc, f.source.location, f.fact, f.value), []).append(
+                        (month(a.fact, a.as_of), 1, c.id, a.value))
+    return out
+
+
+def _newest(settings: list[tuple[str, int, str, float]]) -> list[tuple[str, float]]:
+    """(conflict id, value) of the newest month, the decided card first: a newer month updates a stale figure."""
+    latest = max(m for m, *_ in settings)
+    return [(cid, v) for m, _, cid, v in sorted(settings, key=lambda s: (s[1], s[2])) if m == latest]
+
+
+def clashes(run: RunResult, conflicts: list[Conflict],
+            decisions: dict[str, Decision]) -> list[tuple[Figure, list[tuple[str, float]]]]:
+    """Document figures that decisions for the same month set to values beyond the figure's tolerance."""
+    found = []
+    for figure, settings in sorted(_settings(run, conflicts, decisions).items()):
+        newest = _newest(settings)
+        if any(impact.disagree(figure[2], a[1], b[1]) for a, b in combinations(newest, 2)):
+            found.append((figure, newest))
+    return found
+
+
+def fix_list(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[FixItem]:
+    """One instruction per document figure, from the decision that settles it (export blocks real clashes)."""
+    owner = {figure: _newest(s)[0][0] for figure, s in _settings(run, conflicts, decisions).items()}
+    out = [f for f in _all_fixes(run, conflicts, decisions)
+           if f.should_be is None or owner.get((f.doc, f.location, f.fact, f.current), f.conflict_id) == f.conflict_id]
     return sorted(out, key=lambda f: (f.doc, f.location, f.conflict_id))
 
 

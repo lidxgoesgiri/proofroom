@@ -285,12 +285,14 @@ export function AuditScrubSection() {
   const litQuoteCount = Math.ceil(quoteScanFraction * activeCase.quoteTokens.length);
   const firstHighlightOn = reducedMotion || progress >= 0.12;
   const secondHighlightOn = reducedMotion || progress >= 0.2;
-  const quotesCheckedLive = reducedMotion
+  // Counters roll only while the pinned timeline scrolls; a static layout must not rest on a half-counted figure.
+  const finalReadouts = reducedMotion || !isPinnedDesktop;
+  const quotesCheckedLive = finalReadouts
     ? activeCase.quotesTotal
     : Math.round(Math.min(1, progress / 0.28) * activeCase.quotesTotal);
 
   // Live rolling variance counter during Phase 2 (0.20 -> 0.44)
-  const varianceFraction = reducedMotion
+  const varianceFraction = finalReadouts
     ? 1
     : Math.min(1, Math.max(0, (progress - 0.2) / 0.22));
   const liveVariance = (activeCase.varianceTarget * varianceFraction).toFixed(1);
@@ -445,11 +447,12 @@ export function AuditScrubSection() {
                 </div>
 
                 {/* Direct-manipulation Scrub Timeline Bar */}
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-mono text-[11px] text-muted whitespace-nowrap">
                     {activeCase.traceId}
                   </span>
-                  <div className="relative flex flex-1 items-center">
+                  <div className="relative flex min-w-[160px] flex-1 items-center">
+                    {/* 32px touch target; the visible track stays 6px via the content-box background. */}
                     <input
                       type="range"
                       min={0}
@@ -459,7 +462,7 @@ export function AuditScrubSection() {
                       onChange={(e) => jumpToProgress(Number(e.target.value) / 100, true)}
                       aria-label="Scrub audit reconciliation timeline"
                       data-testid="audit-scrub-slider"
-                      className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-rule accent-tick"
+                      className="h-8 w-full cursor-pointer appearance-none rounded-full bg-rule bg-clip-content py-[13px] accent-tick"
                     />
                   </div>
                   <span className="w-10 text-right font-mono text-[11px] tabular-nums text-ink">

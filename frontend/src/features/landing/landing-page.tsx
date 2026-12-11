@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiProblemError, loadRecordedDemo } from "@/lib/api/client";
 import { LandingLenisProvider } from "@/lib/motion/lenis";
-import { saveRun } from "@/lib/store/run-store";
+import { confirmNewRun, saveRun } from "@/lib/store/run-store";
 import { ScrollProgressBar } from "@/components/scroll-progress-bar";
 import { SiteNavbar } from "@/components/site-navbar";
 import { AuditScrubSection } from "@/features/landing/audit-scrub-section";
@@ -22,6 +22,7 @@ export function LandingPage() {
   const [demoError, setDemoError] = useState<string | null>(null);
 
   const handleTryDemo = useCallback(async () => {
+    if (!confirmNewRun()) return;
     setDemoError(null);
     setDemoLoading(true);
     try {

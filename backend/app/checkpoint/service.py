@@ -8,8 +8,9 @@ from app.platform.config import RULES_VERSION
 from app.platform.signing import verify
 from app.reconcile import impact
 from app.reconcile.engine import reconcile
+from app.reconcile.rules import fmt
 from app.report import service as report
-from app.run.model import Conflict, RunResult
+from app.run.model import CATALOG, Conflict, RunResult
 
 
 def trusted_conflicts(run: RunResult, secret: str) -> list[Conflict]:
@@ -92,7 +93,32 @@ def preview(req: PreviewRequest, secret: str) -> PreviewResult:
                          documents_to_fix=impact.documents_to_fix(req.run.facts, conflict, value, derived))
 
 
+def _disagreement(found: list[tuple[report.Figure, list[tuple[str, float]]]]) -> ProblemError:
+    """Decisions that give one document figure different values must be settled before export."""
+    def sentence(figure: report.Figure, settings: list[tuple[str, float]]) -> str:
+        by_id: dict[str, float] = {}
+        for cid, value in settings:
+            by_id.setdefault(cid, value)
+        values = " vs ".join(fmt(v, CATALOG[figure[2]][1]) for v in dict.fromkeys(by_id.values()))
+        return f"{' and '.join(by_id)} give {figure[0]} ({figure[1]}) different values: {values}."
+
+    detail = f"{sentence(*found[0])} Change one of these decisions, then export."
+    if len(found) > 1:
+        detail += f" {len(found) - 1} more figure(s) have the same problem."
+    involved: dict[str, list[str]] = {}
+    for figure, settings in found:
+        text = sentence(figure, settings)
+        for cid, _ in settings:
+            if text not in involved.setdefault(cid, []):
+                involved[cid].append(text)
+    return ProblemError(422, "checkpoint-incomplete", "Decisions disagree", detail, undecided_critical=[],
+                        missing_evidence=[],
+                        invalid_decisions=[{"conflict_id": cid, "messages": m} for cid, m in involved.items()])
+
+
 def export(run: RunResult, decisions: list[Decision], secret: str) -> ExportResult:
     conflicts = trusted_conflicts(run, secret)
     accepted = gate(conflicts, decisions)
+    if found := report.clashes(run, conflicts, accepted):
+        raise _disagreement(found)
     return report.build(run, conflicts, accepted)

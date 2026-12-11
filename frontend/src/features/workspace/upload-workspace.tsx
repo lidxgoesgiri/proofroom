@@ -14,7 +14,7 @@ import {
 } from "@/lib/api/client";
 import { formatElapsed } from "@/lib/api/format";
 import type { Problem, RunResult } from "@/lib/api/types";
-import { loadRun, saveRun, subscribeRunStore } from "@/lib/store/run-store";
+import { confirmNewRun, loadRun, saveRun, subscribeRunStore } from "@/lib/store/run-store";
 import { SiteNavbar } from "@/components/site-navbar";
 import { SourceBadge, TickmarkLegend, type SourceCode } from "@/components/tickmarks";
 import { Badge } from "@/components/ui/badge";
@@ -280,6 +280,7 @@ export function UploadWorkbench({
       inputRefs.current[firstKey]?.focus();
       return;
     }
+    if (!confirmNewRun()) return;
 
     setSubmitting(true);
     try {
@@ -667,6 +668,7 @@ export function WorkspacePageView() {
   );
 
   const handleTryDemo = useCallback(async () => {
+    if (!confirmNewRun()) return;
     setDemoError(null);
     setDemoLoading(true);
     try {
