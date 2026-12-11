@@ -101,6 +101,20 @@ export function getEmptyDecisionsSnapshot(): Record<string, Decision> {
   return EMPTY_DECISIONS;
 }
 
+/** Decisions no export has captured yet: they live only in this tab. */
+export function hasUnexportedDecisions(): boolean {
+  return Object.keys(loadDecisions()).length > 0 && !readRaw(EXPORT_KEY);
+}
+
+/** A new run replaces the active run and its decisions, so ask first when that would lose work. */
+export function confirmNewRun(): boolean {
+  const count = Object.keys(loadDecisions()).length;
+  if (count === 0) return true;
+  return window.confirm(
+    `Start a new run? The ${count} ${count === 1 ? "decision" : "decisions"} on the current run will be discarded.`,
+  );
+}
+
 export function saveExportResult(result: ExportResult): void {
   safeWrite(EXPORT_KEY, result);
   notify();

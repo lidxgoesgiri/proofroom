@@ -14,6 +14,11 @@ _TOLERANCE = {
 }
 
 
+def disagree(fact: str, a: float, b: float) -> bool:
+    """Two values for one fact differ by more than the tolerance its rule allows."""
+    return _TOLERANCE.get(fact, lambda x, y: differs(fact, x, y))(a, b)
+
+
 def _model(ix: Index, key: str, month: str | None) -> float | None:
     found = ix.at(key, month, MODEL)
     return found[0].value if found else None

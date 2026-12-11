@@ -36,6 +36,34 @@ def test_export_passes_with_all_decisions_and_evidence():
     assert body["fix_list"], "choosing the first value leaves other documents to fix"
 
 
+def test_fix_list_gives_each_document_figure_one_instruction():
+    run = _run()
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decide_all(run)})
+    assert r.status_code == 200, r.json()
+    fixes = [f for f in r.json()["fix_list"] if f["should_be"] is not None]
+    figures = [(f["doc"], f["location"], f["fact"], f["current"]) for f in fixes]
+    assert len(figures) == len(set(figures))
+    runway = next(x for x in run["conflicts"] if x["rule"] == "RUNWAY")
+    slide = next(f for f in fixes if (f["doc"], f["location"], f["fact"]) == ("deck.md", "Slide 6", "runway_months"))
+    assert (slide["conflict_id"], slide["should_be"]) == (runway["id"], 11.0)  # the runway card's own decision wins
+
+
+def test_decisions_that_give_one_figure_different_values_block_export():
+    run = _run()
+    decisions = decide_all(run)
+    runway = next(x for x in run["conflicts"] if x["rule"] == "RUNWAY")
+    burn = next(x for x in run["conflicts"] if x["fact"] == "net_burn" and x["severity"] == "critical")
+    deck = next(o for o in runway["options"] if o["doc"] == "deck.md")
+    d = next(x for x in decisions if x["conflict_id"] == runway["id"])
+    d.update(chosen_fact=deck["fact_id"], value=deck["value"])  # 14 months, while the decided burn gives 10.9
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+    assert r.status_code == 422
+    assert_matches("/api/v1/exports", "post", r)
+    body = r.json()
+    assert [i["conflict_id"] for i in body["invalid_decisions"]] == [runway["id"], burn["id"]]
+    assert "deck.md (Slide 6)" in body["detail"] and "14.0 months vs 10.9 months" in body["detail"]
+
+
 def test_tampered_run_is_rejected():
     run = _run()
     forged = copy.deepcopy(run)

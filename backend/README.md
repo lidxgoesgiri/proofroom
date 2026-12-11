@@ -40,7 +40,7 @@ in memory). Full schemas: [`../api/openapi.yaml`](../api/openapi.yaml).
 | `/problems/signature-invalid` | 400 | The run was changed after signing |
 | `/problems/run-expired` | 400 | The run is older than 24 hours |
 | `/problems/rules-version-mismatch` | 409 | The server's `rules_version` changed since the run |
-| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision or evidence |
+| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision or evidence, or two decisions give one document figure different values (beyond its rule tolerance, same month) |
 | `/problems/rate-limited` | 429 | More than 6 runs in 10 minutes |
 | `/problems/internal` | 500 | Unexpected error; includes `request_id` |
 
@@ -86,7 +86,10 @@ delimiter (sniffed), decimal commas in `;` files, thousands spaces, and months l
 
 A stated-value clash and a derived clash on the same fact and month become one card. Cards list values side by
 side, sorted by document, never by likelihood, with no default. `POST /exports` re-verifies the signature, expiry
-and rules version, recomputes the conflicts, and returns 422 while anything critical is open.
+and rules version, recomputes the conflicts, and returns 422 while anything critical is open. It also returns 422
+when two decisions give one document figure values beyond its rule tolerance for the same month (for example a
+runway of 14 months next to a decided cash and burn that give 10.9). Otherwise the fix list has one instruction per
+figure: the newest month wins, so a decided stale-fact warning updates the deck figure.
 
 ## Logs
 

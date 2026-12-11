@@ -74,6 +74,7 @@ export function ConflictCard({
   onDecide,
   cardRef,
   mode = "accordion",
+  serverMessages,
 }: {
   run: RunResult;
   conflict: Conflict;
@@ -83,6 +84,8 @@ export function ConflictCard({
   onDecide: (decision: Decision) => void;
   cardRef?: React.Ref<HTMLElement>;
   mode?: "accordion" | "inspector";
+  /** Why the export gate rejected this card's decision (422 invalid_decisions). */
+  serverMessages?: string[];
 }) {
   const { reducedMotion } = useMotionMode();
   const baseId = useId();
@@ -421,6 +424,17 @@ export function ConflictCard({
           </span>
         </button>
       )}
+
+      {serverMessages?.length ? (
+        <div
+          role="alert"
+          className="border-t border-redline/40 bg-redline-tint px-5 py-3 text-[13px] text-ink sm:px-6"
+        >
+          {serverMessages.map((message) => (
+            <p key={message}>{message}</p>
+          ))}
+        </div>
+      ) : null}
 
       {/* Checkpoint Body */}
       {bodyVisible ? (

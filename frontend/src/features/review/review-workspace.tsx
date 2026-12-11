@@ -24,6 +24,7 @@ import {
 import { formatFactName, formatPeriod, formatTimestamp, runNotice } from "@/lib/api/format";
 import type { CheckpointProblem, Decision, Problem } from "@/lib/api/types";
 import {
+  confirmNewRun,
   getEmptyDecisionsSnapshot,
   loadDecisions,
   loadRun,
@@ -258,6 +259,7 @@ export function ReviewWorkspace() {
 
   // live=false opens the recorded run (instant, no quota); live=true reads the demo files with the model now.
   const handleLoadDemo = async (live: boolean) => {
+    if (!confirmNewRun()) return;
     setDemoError(null);
     setGateProblem(null);
     setDemoLoading(true);
@@ -620,6 +622,13 @@ export function ReviewWorkspace() {
                           isOpen
                           onToggleOpen={() => {}}
                           onDecide={handleDecide}
+                          serverMessages={
+                            gateProblem && isCheckpointProblem(gateProblem)
+                              ? gateProblem.invalid_decisions.find(
+                                  (i) => i.conflict_id === activeConflict.id,
+                                )?.messages
+                              : undefined
+                          }
                           cardRef={(el) => {
                             inspectorCardRef.current = el;
                           }}
