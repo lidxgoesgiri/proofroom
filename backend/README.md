@@ -1,7 +1,8 @@
 # Proofroom backend
 
 FastAPI (Python 3.12), stateless, deployed as the Vercel project `proofroom-api` with `backend/` as Root Directory.
-Vercel picks up `app/main.py` and installs `requirements.txt`.
+Vercel picks up `app/main.py` and installs the locked dependencies from `uv.lock`. Live at
+<https://proofroom-api.vercel.app/api/v1/health>.
 
 ## Environment
 
