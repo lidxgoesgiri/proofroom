@@ -6,6 +6,7 @@ export interface Source {
   doc: string;
   location: string;
   quote: string;
+  line_id?: string | null;
 }
 
 export interface Fact {
@@ -41,17 +42,28 @@ export interface Conflict {
 }
 
 export interface Usage {
-  mode: "llm" | "ollama" | "regex" | "recorded" | "cache";
+  mode: "llm" | "ollama" | "regex" | "recorded";
   model: string | null;
   llm_calls: number;
   tokens: number;
+  input_tokens?: number;
+  output_tokens?: number;
   quotes_checked: number;
   quotes_rejected: number;
+  rejected_facts?: number;
+  truncated?: boolean;
+  fallback_path?: string[];
+  stage_ms?: Record<string, number>;
   duration_ms: number;
+  recorded_at?: string | null;
 }
 
 export interface RunResult {
   run_id: string;
+  created_at: string;
+  expires_at: string;
+  rules_version: string;
+  extractor_version: string;
   facts: Fact[];
   conflicts: Conflict[];
   not_checked: string[];
@@ -65,6 +77,12 @@ export interface Documents {
   deck: string;
   deck_name: string;
   updates: Record<string, string>;
+}
+
+/** GET /api/v1/demo: the demo files plus a recorded model run of them, signed at request time. */
+export interface DemoResponse {
+  files: Documents;
+  recorded_run: RunResult;
 }
 
 export type EvidenceKind = "bank" | "accounting" | "legal" | "contract" | "other";
@@ -161,11 +179,10 @@ export interface ExportResult {
 }
 
 export interface ProblemErrorItem {
-  file?: string;
+  file?: string | null;
   row?: number | null;
   column?: string | null;
-  location?: string;
-  message: string;
+  problem: string;
 }
 
 export interface Problem {
@@ -175,6 +192,8 @@ export interface Problem {
   detail: string;
   errors?: ProblemErrorItem[];
   unknown?: string[];
+  request_id?: string;
+  retry_after?: number;
 }
 
 export interface CheckpointProblem extends Problem {
@@ -190,4 +209,6 @@ export interface Health {
   status: string;
   version: string;
   mode: string;
+  rules_version: string;
+  models: Array<{ model: string; status: "ok" | "limited"; reset_at: string | null }>;
 }

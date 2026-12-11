@@ -18,9 +18,10 @@ import {
   ApiProblemError,
   createExport,
   isCheckpointProblem,
+  loadRecordedDemo,
   runDemoDataRoom,
 } from "@/lib/api/client";
-import { formatFactName, formatPeriod } from "@/lib/api/format";
+import { formatFactName, formatPeriod, formatTimestamp } from "@/lib/api/format";
 import type { CheckpointProblem, Decision, Problem } from "@/lib/api/types";
 import {
   getEmptyDecisionsSnapshot,
@@ -57,6 +58,7 @@ export function ReviewWorkspace() {
   const [viewMode, setViewMode] = useState<"decide" | "check">("decide");
   const [exporting, setExporting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
   const [gateProblem, setGateProblem] = useState<Problem | CheckpointProblem | null>(
     null,
   );
@@ -252,12 +254,21 @@ export function ReviewWorkspace() {
     }
   }, [decisions, reducedMotion, router, run]);
 
-  const handleLoadDemo = async () => {
+  // live=false opens the recorded run (instant, no quota); live=true reads the demo files with the model now.
+  const handleLoadDemo = async (live: boolean) => {
+    setDemoError(null);
+    setGateProblem(null);
     setDemoLoading(true);
     try {
-      const demoRun = await runDemoDataRoom();
+      const demoRun = live ? await runDemoDataRoom() : await loadRecordedDemo();
       saveRun(demoRun);
       setSelectedConflictId(demoRun.conflicts[0]?.id ?? null);
+    } catch (err) {
+      setDemoError(
+        err instanceof ApiProblemError
+          ? err.problem.detail
+          : "Could not reach the Proofroom API. Try again in a moment.",
+      );
     } finally {
       setDemoLoading(false);
     }
@@ -294,10 +305,15 @@ export function ReviewWorkspace() {
                 Start with the fictional Brindille SAS demo data room, or upload your own
                 cap table, financial model, deck, and investor updates.
               </p>
+              {demoError ? (
+                <p role="alert" className="text-[14px] font-medium text-redline">
+                  Demo unavailable: {demoError}
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-3 pt-1">
                 <Button
                   variant="primary"
-                  onClick={handleLoadDemo}
+                  onClick={() => handleLoadDemo(false)}
                   disabled={demoLoading}
                 >
                   {demoLoading ? "Loading demo…" : "Try the demo"}
@@ -325,6 +341,31 @@ export function ReviewWorkspace() {
                       ? "Every fact read from your four files, normalized by code with verbatim quotes."
                       : "Nothing is preselected. Pick the verified value and attach the supporting document for each critical conflict."}
                   </p>
+                  {run.usage.mode === "recorded" ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-[13px] text-graphite">
+                      <span className="rounded-full border border-rule bg-paper px-3 py-1 font-mono text-[12px] tabular-nums">
+                        Recorded run
+                        {run.usage.recorded_at ? `, ${formatTimestamp(run.usage.recorded_at)}` : ""}
+                        {run.usage.model ? `, ${run.usage.model}` : ""}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleLoadDemo(true)}
+                        disabled={demoLoading}
+                      >
+                        {demoLoading ? "Running live…" : "Run live"}
+                      </Button>
+                      <span className="text-[12.5px] text-muted">
+                        Reads the demo files with the model now (uses free quota, about 20 s). Decisions reset.
+                      </span>
+                    </div>
+                  ) : null}
+                  {demoError ? (
+                    <p role="alert" className="text-[13.5px] font-medium text-redline">
+                      Live run unavailable: {demoError}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="inline-flex rounded-full border border-rule bg-paper p-1">

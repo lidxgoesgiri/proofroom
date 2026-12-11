@@ -205,8 +205,8 @@ export function CapabilitiesBento() {
                 Nine deterministic reconciliation rules
               </h3>
               <p className="line-clamp-2 text-[14.5px] text-graphite">
-                Cap tables and financial models stay inside Python code—normalizing European
-                formats and cross-checking derived metrics automatically.
+                Cap tables and financial models stay inside Python code—normalizing English and
+                French number formats and cross-checking derived metrics automatically.
               </p>
             </div>
 
@@ -267,7 +267,7 @@ export function CapabilitiesBento() {
                 </span>
                 <span className="inline-flex items-center gap-1 text-tick">
                   <QuoteVerifiedMark className="text-tick" />
-                  105 / 105 exact
+                  43 / 43 verified
                 </span>
               </div>
               <div
@@ -282,13 +282,14 @@ export function CapabilitiesBento() {
                 <mark className="rounded-[3px] bg-highlight px-1 font-mono text-ink">
                   €380k ARR
                 </mark>
-                <br />• 98 paying customers · 8% MoM growth
+                <br />• 98 paying customers
+                <br />• 8% MoM growth
               </div>
               <div
                 data-bento-row
                 className="flex items-center justify-between font-mono text-[11.5px] text-muted will-change-transform"
               >
-                <span>Max 2 calls · 8,000 tokens</span>
+                <span>Max 2 calls · 7,000 tokens</span>
                 <span>Regex fallback built in</span>
               </div>
             </div>
@@ -351,7 +352,7 @@ export function CapabilitiesBento() {
               </h3>
               <p className="line-clamp-2 text-[14.5px] text-graphite">
                 Generate a reconciled fact sheet with glossary, per-document fix list,
-                signed decision log, and print-ready PDF.
+                founder decision log, and print-ready PDF.
               </p>
             </div>
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApiProblemError, runDemoDataRoom } from "@/lib/api/client";
+import { ApiProblemError, loadRecordedDemo } from "@/lib/api/client";
 import { LandingLenisProvider } from "@/lib/motion/lenis";
 import { saveRun } from "@/lib/store/run-store";
 import { ScrollProgressBar } from "@/components/scroll-progress-bar";
@@ -25,14 +25,14 @@ export function LandingPage() {
     setDemoError(null);
     setDemoLoading(true);
     try {
-      const run = await runDemoDataRoom();
+      const run = await loadRecordedDemo();
       saveRun(run);
       router.push("/review");
     } catch (err) {
       const msg =
         err instanceof ApiProblemError
           ? err.problem.detail
-          : "Could not reach the Proofroom API. Start the backend server and try again.";
+          : "Could not reach the Proofroom API. Try again in a moment.";
       setDemoError(msg);
     } finally {
       setDemoLoading(false);

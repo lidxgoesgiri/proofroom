@@ -9,7 +9,7 @@ import {
   MAX_UPLOAD_BYTES,
   createRunFromFiles,
   getDemoDocuments,
-  runDemoDataRoom,
+  loadRecordedDemo,
   triggerDownload,
 } from "@/lib/api/client";
 import { formatElapsed } from "@/lib/api/format";
@@ -74,7 +74,7 @@ const SLOTS: SlotSpec[] = [
     extensions: [".md", ".markdown", ".txt"],
     required: false,
     multiple: true,
-    hint: "Up to 6 monthly Markdown files named YYYY-MM.md",
+    hint: "Up to 12 monthly Markdown files named YYYY-MM.md; the three latest are read",
     templateName: "2026-10.md",
   },
 ];
@@ -196,8 +196,8 @@ export function UploadWorkbench({
       return;
     }
 
-    if (slot.id === "updates" && files.length > 6) {
-      nextErrors[slot.id] = "Upload at most 6 investor update files.";
+    if (slot.id === "updates" && files.length > 12) {
+      nextErrors[slot.id] = "Upload at most 12 investor update files.";
       setSlotErrors(nextErrors);
       return;
     }
@@ -334,10 +334,11 @@ export function UploadWorkbench({
                   <h2 className="font-display text-[17px] text-ink">
                     Brindille SAS demo data room
                   </h2>
-                  <Badge tone="neutral">6 files · Cached</Badge>
+                  <Badge tone="neutral">Recorded run</Badge>
                 </div>
                 <p className="text-[14px] text-graphite">
-                  Run a complete synthetic data room with 22 planted contradictions in under a second.
+                  Opens a recorded model run of a synthetic data room with 22 planted contradictions,
+                  instantly and without using model quota. Run it live from the review screen.
                 </p>
               </div>
               <Button
@@ -393,7 +394,7 @@ export function UploadWorkbench({
                           {item.row ? ` row ${item.row}` : null}
                           {item.column ? ` (${item.column})` : null}
                           {": "}
-                          {item.message}
+                          {item.problem}
                         </li>
                       ))}
                     </ul>
@@ -663,14 +664,14 @@ export function WorkspacePageView() {
     setDemoError(null);
     setDemoLoading(true);
     try {
-      const run = await runDemoDataRoom();
+      const run = await loadRecordedDemo();
       saveRun(run);
       router.push("/review");
     } catch (err) {
       const msg =
         err instanceof ApiProblemError
           ? err.problem.detail
-          : "Could not reach the Proofroom API. Start the backend server and try again.";
+          : "Could not reach the Proofroom API. Try again in a moment.";
       setDemoError(msg);
     } finally {
       setDemoLoading(false);

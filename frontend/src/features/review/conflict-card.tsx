@@ -809,7 +809,7 @@ export function ConflictCard({
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
               <span className="font-mono text-[12px] text-muted">
-                Recorded in signed decision log
+                Recorded in the decision log
               </span>
               <Button type="submit" variant={isDecided ? "tick" : "primary"} size="default">
                 {isDecided ? "Update decision" : "Decide"}

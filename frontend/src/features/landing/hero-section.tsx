@@ -128,7 +128,7 @@ const LIVE_SCENARIOS: LiveScenario[] = [
       doc: "cap_table.csv",
       location: "TOTAL row",
       value: "12,100,000",
-      quote: "TOTAL,,12100000,,2026-11-30",
+      quote: "TOTAL,total,,12100000,,2026-11-30",
     },
     right: {
       sourceCode: "B",

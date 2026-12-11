@@ -66,7 +66,7 @@ export function SiteNavbar({
 
   const runSummary =
     runId && typeof factCount === "number"
-      ? `${usage?.mode === "cache" ? "Demo" : runId} · ${factCount} facts`
+      ? `${usage?.mode === "recorded" ? "Recorded demo" : runId} · ${factCount} facts`
       : runId;
 
   return (

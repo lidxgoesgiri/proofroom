@@ -1,6 +1,7 @@
 import type {
   CheckpointProblem,
   Decision,
+  DemoResponse,
   Documents,
   ExportResult,
   Health,
@@ -51,11 +52,19 @@ export async function getHealth(): Promise<Health> {
   return (await res.json()) as Health;
 }
 
-export async function getDemoDocuments(): Promise<Documents> {
+async function getDemo(): Promise<DemoResponse> {
   const res = await fetch("/api/v1/demo", { cache: "no-store" });
   if (!res.ok) throw await parseError(res);
-  // GET /demo returns {files, recorded_run}; this helper keeps returning the demo files.
-  return ((await res.json()) as { files: Documents }).files;
+  return (await res.json()) as DemoResponse;
+}
+
+export async function getDemoDocuments(): Promise<Documents> {
+  return (await getDemo()).files;
+}
+
+/** The recorded demo run: instant, no model call, no quota, not rate limited. */
+export async function loadRecordedDemo(): Promise<RunResult> {
+  return (await getDemo()).recorded_run;
 }
 
 export async function createRunFromFiles(params: {
@@ -88,6 +97,7 @@ export async function createRunFromFiles(params: {
   return (await res.json()) as RunResult;
 }
 
+/** "Run live": sends the demo files to POST /runs, so the configured model reads them now (uses free quota). */
 export async function runDemoDataRoom(): Promise<RunResult> {
   const docs = await getDemoDocuments();
   const form = new FormData();

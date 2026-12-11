@@ -44,22 +44,13 @@ const SCRUB_CASES: ScrubCase[] = [
     traceId: "audit-trace · C-06 · ARR_VS_MRR",
     sourceCode: "A",
     sourceLabel: "deck.md · Slide 3",
+    // Verbatim line from backend/app/demo/data/deck.md (Slide 3).
     quoteTokens: [
-      { text: "“Brindille" },
-      { text: "SAS" },
-      { text: "closed" },
-      { text: "October" },
-      { text: "2026" },
-      { text: "at" },
-      { text: "€42k MRR", highlightOrder: 1 },
-      { text: "and" },
-      { text: "€380k ARR", highlightOrder: 2 },
-      { text: "across" },
-      { text: "98" },
-      { text: "paying" },
-      { text: "customers.”" },
+      { text: "“€42k MRR", highlightOrder: 1 },
+      { text: "·" },
+      { text: "€380k ARR”", highlightOrder: 2 },
     ],
-    quotesTotal: 105,
+    quotesTotal: 43, // the recorded demo run verified 43 of 43 candidate quotes
     rule: "ARR_VS_MRR",
     varianceTarget: 24.6,
     varianceSuffix: "%",
@@ -78,22 +69,12 @@ const SCRUB_CASES: ScrubCase[] = [
     traceId: "audit-trace · C-07 · RUNWAY",
     sourceCode: "A",
     sourceLabel: "deck.md · Slide 6",
+    // Verbatim line from backend/app/demo/data/deck.md (Slide 6).
     quoteTokens: [
-      { text: "“With" },
-      { text: "€653k cash", highlightOrder: 1 },
-      { text: "on" },
-      { text: "hand," },
-      { text: "our" },
-      { text: "current" },
-      { text: "runway" },
-      { text: "stands" },
-      { text: "at" },
-      { text: "14 months", highlightOrder: 2 },
-      { text: "before" },
-      { text: "Series" },
-      { text: "A.”" },
+      { text: "“Runway:" },
+      { text: "14 months”", highlightOrder: 1 },
     ],
-    quotesTotal: 105,
+    quotesTotal: 43, // the recorded demo run verified 43 of 43 candidate quotes
     rule: "RUNWAY",
     varianceTarget: 3.1,
     varianceSuffix: " mo",
@@ -112,20 +93,12 @@ const SCRUB_CASES: ScrubCase[] = [
     traceId: "audit-trace · C-09 · OPTION_POOL",
     sourceCode: "A",
     sourceLabel: "deck.md · Slide 7",
+    // Verbatim line from backend/app/demo/data/deck.md (Slide 7).
     quoteTokens: [
-      { text: "“Founders" },
-      { text: "hold" },
-      { text: "66.7%" },
-      { text: "alongside" },
-      { text: "a" },
-      { text: "12% BSPCE pool", highlightOrder: 1 },
-      { text: "reserved" },
-      { text: "for" },
-      { text: "12.0M shares", highlightOrder: 2 },
-      { text: "fully" },
-      { text: "diluted.”" },
+      { text: "“12% option pool", highlightOrder: 1 },
+      { text: "(BSPCE)”" },
     ],
-    quotesTotal: 105,
+    quotesTotal: 43, // the recorded demo run verified 43 of 43 candidate quotes
     rule: "OPTION_POOL",
     varianceTarget: 2.0,
     varianceSuffix: " pts",
@@ -147,7 +120,7 @@ const CHAPTERS = [
     role: "AI reads",
     title: "Extract prose figures with verbatim quotes",
     detail:
-      "Reads deck and update prose word by word. Every claim must match an exact character span in the source file.",
+      "Reads the deck and update lines that hold a figure. Each quote must appear in its source line and its number in the quote; code converts the value.",
     progressTarget: 0.16,
   },
   {
@@ -165,7 +138,7 @@ const CHAPTERS = [
     role: "You decide",
     title: "Resolve with primary evidence to unlock export",
     detail:
-      "Nothing is preselected. Pick the verified figure, attach primary evidence, and the signed export gate unlocks at 0.",
+      "Nothing is preselected. Pick the verified figure, attach primary evidence, and the server-side export gate unlocks at 0.",
     progressTarget: 0.92,
   },
 ] as const;
@@ -173,7 +146,7 @@ const CHAPTERS = [
 const SCRUB_HEADING_SEGMENTS: KineticSegment[] = [
   { text: "From raw files to a" },
   {
-    text: "signed fact sheet",
+    text: "verified fact sheet",
     notation: {
       type: "underline",
       tone: "tick",
@@ -506,7 +479,7 @@ export function AuditScrubSection() {
                     <span className="inline-flex items-center gap-1 font-mono text-[11.5px] tabular-nums text-tick">
                       <QuoteVerifiedMark className="text-tick" />
                       <span>
-                        {quotesCheckedLive} / {activeCase.quotesTotal} exact
+                        {quotesCheckedLive} / {activeCase.quotesTotal} verified
                       </span>
                     </span>
                   </div>

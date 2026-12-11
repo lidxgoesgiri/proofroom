@@ -38,11 +38,14 @@ const RULE_DETAILS: Record<string, { check: string; tolerance: string }> = {
   STALE_FACT: { check: "Deck figure older than latest investor update", tolerance: "Any change" },
 };
 
+// Same wording as NOT_CHECKED in backend/app/run/model.py, which every readiness report prints.
 const NOT_CHECKED_SCOPE = [
-  "Bank statements and raw cash reconciliation",
+  "Bank statements",
   "Customer contracts and revenue recognition",
-  "IP assignments, employment, and shareholder agreements",
-  "Spreadsheet formulas (exported CSV values only)",
+  "IP assignments and employment contracts",
+  "Tax and social filings",
+  "Shareholder agreements and legal terms",
+  "Spreadsheet formulas (only exported CSV values are read)",
 ];
 
 /**
