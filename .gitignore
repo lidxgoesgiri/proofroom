@@ -13,5 +13,6 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 next-env.d.ts
+frontend/AGENTS.md
 .vercel/
 .DS_Store

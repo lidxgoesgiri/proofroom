@@ -78,7 +78,7 @@ function getStoredMotionPref(): boolean | null {
 }
 
 function getStoredThemePref(): ThemeMode {
-  return readStorage(THEME_KEY) === "dark" ? "dark" : "light";
+  return readStorage(THEME_KEY) === "light" ? "light" : "dark";
 }
 
 export function MotionPreferencesProvider({ children }: { children: ReactNode }) {
@@ -95,7 +95,7 @@ export function MotionPreferencesProvider({ children }: { children: ReactNode })
   const theme = useSyncExternalStore(
     subscribeStorage,
     getStoredThemePref,
-    () => "light" as ThemeMode,
+    () => "dark" as ThemeMode,
   );
   const [motionRevision, setMotionRevision] = useState(0);
 

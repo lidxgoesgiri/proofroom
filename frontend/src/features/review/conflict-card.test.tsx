@@ -56,11 +56,15 @@ const mockConflict: Conflict = {
 
 const mockRun: RunResult = {
   run_id: "run_test01",
+  created_at: "2026-12-11T09:00:00+00:00",
+  expires_at: "2026-12-12T09:00:00+00:00",
+  rules_version: "1.0.0",
+  extractor_version: "2.0.0",
   facts: [],
   conflicts: [mockConflict],
   not_checked: ["Bank statements"],
   usage: {
-    mode: "cache",
+    mode: "recorded",
     model: null,
     llm_calls: 0,
     tokens: 0,

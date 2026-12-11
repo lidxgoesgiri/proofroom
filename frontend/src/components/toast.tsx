@@ -54,7 +54,7 @@ function ToastBody({
       onMouseLeave={handleResume}
       onFocusCapture={handlePause}
       onBlurCapture={handleResume}
-      className="pr-toast pointer-events-auto flex items-start gap-3 rounded-[6px] border border-tick bg-paper px-4 py-3 text-ink shadow-sm"
+      className="pr-toast pointer-events-auto flex items-start gap-3 rounded-[12px] border border-tick/50 bg-paper px-4 py-3 text-ink shadow-md"
     >
       <FounderTickMark size={20} className="mt-0.5" />
       <div className="min-w-0 flex-1">

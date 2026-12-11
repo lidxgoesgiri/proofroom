@@ -1,101 +1,119 @@
 @import "tailwindcss";
 
 /*
- * Proofroom visual & motion tokens — Audit tie-out workpaper.
- * No component may hardcode hex colors, durations, or easing curves.
+ * Proofroom Design System v2 — Institutional Editorial × Software Craft.
+ * Dark-first Obsidian Vault default (Linear / Resend / Fey feel) with
+ * Warm Alabaster Light Mode (Harvey / Mercury feel) toggled from the top navbar.
  */
-:root {
-  color-scheme: light;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  /* Surface & ink palette (WCAG AA/AAA verified) */
-  --color-sheet: #f2f5f0;
-  --color-paper: #ffffff;
-  --color-ink: #18233a;
-  --color-graphite: #56606e;
-  --color-tick: #1f7a4d;
-  --color-redline: #c8323b;
-  --color-highlight: #fbe38e;
-  --color-focus: #2f5bd3;
-  --color-field: #7d8796;
-  --color-rule: #c9d6c3;
+  /* Obsidian Vault surface & ink ramp (WCAG AA/AAA verified) */
+  --color-sheet: #09090b;
+  --color-paper: #111215;
+  --color-sheet-raised: #181a1f;
+  --color-ink: #f5f5f2;
+  --color-graphite: #a1a3aa;
+  --color-muted: #858894;
 
-  /* Derived surface washes — computed strictly from core tokens */
-  --color-redline-tint: color-mix(in srgb, var(--color-redline) 7%, var(--color-paper));
-  --color-tick-tint: color-mix(in srgb, var(--color-tick) 7%, var(--color-paper));
-  --color-sheet-raised: color-mix(in srgb, var(--color-paper) 65%, var(--color-sheet));
-  --color-ink-subtle: color-mix(in srgb, var(--color-ink) 6%, var(--color-paper));
+  /* Single restrained emerald accent — exclusively for verified human decisions */
+  --color-tick: #34d399;
+  /* Semantic conflict crimson */
+  --color-redline: #f87171;
+  /* Warm amber verbatim quote highlight */
+  --color-highlight: #453816;
+  /* Keyboard focus ring */
+  --color-focus: #60a5fa;
 
-  /* Modular type scale (1.25 ratio from 16px, rounded: 13, 16, 20, 25, 31, 39, 49, 61 px) */
-  --text-xs: 0.8125rem;   /* 13px */
-  --text-base: 1rem;      /* 16px */
-  --text-md: 1.25rem;     /* 20px */
-  --text-lg: 1.5625rem;   /* 25px */
-  --text-xl: 1.9375rem;   /* 31px */
-  --text-2xl: 2.4375rem;  /* 39px */
-  --text-3xl: 3.0625rem;  /* 49px */
-  --text-4xl: 3.8125rem;  /* 61px */
+  /* Structural hairlines & control borders */
+  --color-rule: rgba(255, 255, 255, 0.085);
+  --color-rule-strong: rgba(255, 255, 255, 0.16);
+  --color-field: #7b7f8c;
 
-  /* Motion tokens — productive (app) + expressive (landing) */
+  /* Subtle derived surface washes */
+  --color-redline-tint: rgba(248, 113, 113, 0.09);
+  --color-tick-tint: rgba(52, 211, 153, 0.09);
+  --color-ink-subtle: rgba(255, 255, 255, 0.045);
+
+  /* Specular top-edge sheen & elevation */
+  --card-specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --window-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 32px 80px -24px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --hero-glow: radial-gradient(60% 45% at 50% 0%, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0) 100%);
+
+  /* Motion tokens */
   --dur-micro: 120ms;
-  --dur-ui: 200ms;
-  --dur-panel: 280ms;
-  --dur-exit: 160ms;
-  --dur-hero: 1200ms;
+  --dur-ui: 180ms;
+  --dur-panel: 240ms;
+  --dur-exit: 150ms;
+  --dur-hero: 900ms;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
   --ease-expressive: cubic-bezier(0.4, 0.14, 0.3, 1);
 
   --stagger: 40ms;
-  --shift: 8px;
+  --shift: 6px;
 
   /* Layout metrics */
   --header-height: 4rem;
-  --workpaper-max: 75rem; /* 1200px */
+  --workpaper-max: 76rem; /* 1216px */
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
+[data-theme="light"] {
+  color-scheme: light;
 
-  /* Night ledger palette — every text pair >= 6.0:1, control border >= 4.65:1 */
-  --color-sheet: #111614;
-  --color-paper: #181f1c;
-  --color-ink: #edf2ec;
-  --color-graphite: #a4b0a8;
-  --color-tick: #58c98d;
-  --color-redline: #f2747c;
-  --color-highlight: #544619;
-  --color-focus: #7ca4ff;
-  --color-field: #7c8a82;
-  --color-rule: #2b3530;
+  /* Warm Alabaster Ledger — Harvey / Mercury editorial heritage */
+  --color-sheet: #f6f5f1;
+  --color-paper: #ffffff;
+  --color-sheet-raised: #eeede7;
+  --color-ink: #141413;
+  --color-graphite: #55534d;
+  --color-muted: #6b6860;
 
-  --color-redline-tint: color-mix(in srgb, var(--color-redline) 12%, var(--color-paper));
-  --color-tick-tint: color-mix(in srgb, var(--color-tick) 12%, var(--color-paper));
-  --color-sheet-raised: color-mix(in srgb, var(--color-paper) 75%, var(--color-sheet));
-  --color-ink-subtle: color-mix(in srgb, var(--color-ink) 8%, var(--color-paper));
+  --color-tick: #157a4f;
+  --color-redline: #c2303a;
+  --color-highlight: #f9ecb8;
+  --color-focus: #2563eb;
+
+  --color-rule: #e2dfd7;
+  --color-rule-strong: #c8c4ba;
+  --color-field: #7b786f;
+
+  --color-redline-tint: rgba(194, 48, 58, 0.065);
+  --color-tick-tint: rgba(21, 122, 79, 0.07);
+  --color-ink-subtle: rgba(20, 20, 19, 0.035);
+
+  --card-specular: 0 1px 2px rgba(20, 20, 19, 0.03);
+  --window-shadow: 0 0 0 1px rgba(20, 20, 19, 0.08), 0 28px 70px -24px rgba(20, 20, 19, 0.16);
+  --hero-glow: radial-gradient(60% 45% at 50% 0%, rgba(20, 20, 19, 0.035) 0%, rgba(20, 20, 19, 0) 100%);
 }
 
 @theme inline {
   --color-sheet: var(--color-sheet);
   --color-paper: var(--color-paper);
+  --color-sheet-raised: var(--color-sheet-raised);
   --color-ink: var(--color-ink);
   --color-graphite: var(--color-graphite);
+  --color-muted: var(--color-muted);
   --color-tick: var(--color-tick);
   --color-redline: var(--color-redline);
   --color-highlight: var(--color-highlight);
   --color-focus: var(--color-focus);
   --color-field: var(--color-field);
   --color-rule: var(--color-rule);
+  --color-rule-strong: var(--color-rule-strong);
   --color-redline-tint: var(--color-redline-tint);
   --color-tick-tint: var(--color-tick-tint);
-  --color-sheet-raised: var(--color-sheet-raised);
   --color-ink-subtle: var(--color-ink-subtle);
 
-  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
-  --font-condensed: var(--font-ibm-plex-sans-condensed), var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --font-condensed: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Base document styling */
+/* Base document */
 html {
   background-color: var(--color-sheet);
   color: var(--color-ink);
@@ -115,11 +133,21 @@ body {
   overflow-x: clip;
 }
 
-/* Typography primitives */
+/* Editorial serif headline (Harvey / Resend authority — weight 400, crisp tracking) */
+.font-editorial {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Crisp geometric SaaS UI heading */
 .font-display {
-  font-family: var(--font-condensed);
-  line-height: 1.05;
-  letter-spacing: -0.015em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.022em;
   text-wrap: balance;
 }
 
@@ -128,7 +156,7 @@ body {
 }
 
 .prose-measure {
-  max-width: 72ch;
+  max-width: 64ch;
   text-wrap: pretty;
 }
 
@@ -137,29 +165,29 @@ body {
   color: var(--color-ink);
 }
 
-/* Focus ring — instant, never animated, high contrast */
+/* Instant keyboard focus ring */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   transition: none;
 }
 
-/* Skip link — first focusable element */
+/* Skip link */
 .skip-link {
   position: fixed;
   top: 0.75rem;
   left: 0.75rem;
   z-index: 100;
-  padding: 0.75rem 1rem;
+  padding: 0.625rem 1rem;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
   background-color: var(--color-ink);
-  color: var(--color-paper);
+  color: var(--color-sheet);
   font-weight: 600;
-  font-size: var(--text-base);
-  border-radius: 4px;
-  transform: translateY(-200%);
+  font-size: 14px;
+  border-radius: 9999px;
+  transform: translateY(-220%);
   text-decoration: none;
 }
 
@@ -167,7 +195,7 @@ body {
   transform: translateY(0);
 }
 
-/* 12-column audit workpaper grid */
+/* Container & workpaper grid */
 .workpaper-container {
   width: 100%;
   max-width: var(--workpaper-max);
@@ -177,7 +205,7 @@ body {
 
 @media (min-width: 768px) {
   .workpaper-container {
-    padding-inline: 1.5rem;
+    padding-inline: 1.75rem;
   }
 }
 
@@ -211,19 +239,82 @@ body {
 
   .workpaper-margin {
     grid-column: 9 / span 4;
-    border-inline-start: 1px solid var(--color-rule);
-    padding-inline-start: 1.5rem;
   }
 }
 
-/* Workpaper tactile paper sheet */
+/* Sculptural hairline card surface with subtle top specular sheen */
 .workpaper-sheet {
   background-color: var(--color-paper);
   border: 1px solid var(--color-rule);
-  border-radius: 6px;
+  border-radius: 14px;
+  box-shadow: var(--card-specular);
 }
 
-/* Pressable micro-interaction — scale(0.97), 120ms --ease-out */
+.saas-card-interactive {
+  background-color: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  border-radius: 14px;
+  box-shadow: var(--card-specular);
+  transition:
+    border-color var(--dur-ui) ease,
+    background-color var(--dur-ui) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .saas-card-interactive:hover {
+    border-color: var(--color-rule-strong);
+  }
+
+  .pr-spotlight-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-panel) var(--ease-out);
+    background: radial-gradient(
+      340px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+      var(--color-ink-subtle),
+      transparent 72%
+    );
+  }
+
+  .pr-spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Embedded macOS-style interactive product window frame */
+.app-window-frame {
+  background-color: var(--color-paper);
+  border-radius: 16px;
+  box-shadow: var(--window-shadow);
+  overflow: hidden;
+}
+
+/* Subtle architectural top atmosphere for Hero */
+.hero-atmosphere {
+  background-image: var(--hero-glow);
+}
+
+/* Zero-flicker theme-adaptive Proofroom brand logo */
+.pr-logo-dark {
+  display: block;
+}
+
+.pr-logo-light {
+  display: none;
+}
+
+[data-theme="light"] .pr-logo-dark {
+  display: none;
+}
+
+[data-theme="light"] .pr-logo-light {
+  display: block;
+}
+
+/* Pressable controls */
 .pr-pressable {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -235,12 +326,12 @@ body {
 }
 
 .pr-pressable:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .pr-hover-ink:hover:not(:disabled) {
-    border-color: var(--color-ink);
+    border-color: var(--color-rule-strong);
   }
 
   .pr-hover-surface:hover:not(:disabled) {
@@ -248,28 +339,44 @@ body {
   }
 }
 
-/* Dropzone transition */
+/* Dropzone */
 .pr-dropzone {
-  border: 1.5px dashed var(--color-field);
+  border: 1px dashed var(--color-rule-strong);
   background-color: var(--color-sheet-raised);
+  border-radius: 12px;
   transition:
     border-color var(--dur-micro) ease,
     background-color var(--dur-micro) ease;
 }
 
-.pr-dropzone[data-drag-over="true"] {
-  border-color: var(--color-ink);
-  border-style: solid;
-  background-color: var(--color-paper);
+@media (hover: hover) and (pointer: fine) {
+  .pr-dropzone:hover {
+    border-color: var(--color-ink);
+    background-color: var(--color-paper);
+  }
 }
 
-/* Radio option border & dot */
+.pr-dropzone[data-drag-over="true"] {
+  border-color: var(--color-tick);
+  border-style: solid;
+  background-color: var(--color-tick-tint);
+}
+
+/* Radio / choice card */
 .pr-option-row {
-  border: 1.5px solid var(--color-field);
+  border: 1px solid var(--color-rule);
   background-color: var(--color-paper);
+  border-radius: 10px;
   transition:
     border-color var(--dur-micro) var(--ease-out),
     background-color var(--dur-micro) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pr-option-row:hover {
+    border-color: var(--color-rule-strong);
+    background-color: var(--color-sheet-raised);
+  }
 }
 
 .pr-option-row[data-selected="true"] {
@@ -277,7 +384,7 @@ body {
   background-color: var(--color-ink-subtle);
 }
 
-/* Screen enter animation (app/template.tsx) */
+/* Subtle transitions & animations */
 @keyframes pr-screen-enter {
   from {
     opacity: 0;
@@ -293,7 +400,6 @@ body {
   animation: pr-screen-enter var(--dur-panel) var(--ease-out) backwards;
 }
 
-/* Honest reading scan line during wait state — 1.2s linear loop */
 @keyframes pr-scan-line {
   from {
     transform: translateY(0%);
@@ -307,7 +413,6 @@ body {
   animation: pr-scan-line 1200ms linear infinite;
 }
 
-/* Inline validation / impact entrance */
 @keyframes pr-reveal-up {
   from {
     opacity: 0;
@@ -323,7 +428,6 @@ body {
   animation: pr-reveal-up var(--dur-ui) var(--ease-out) both;
 }
 
-/* Counter vertical roll */
 @keyframes pr-counter-roll {
   from {
     opacity: 0;
@@ -340,7 +444,6 @@ body {
   animation: pr-counter-roll var(--dur-ui) var(--ease-out) both;
 }
 
-/* Toast enter / exit */
 .pr-toast {
   transition:
     transform var(--dur-ui) var(--ease-out),
@@ -355,7 +458,6 @@ body {
   opacity: 0;
 }
 
-/* Padlock shackle transition */
 .pr-padlock-shackle {
   transform-box: fill-box;
   transform-origin: 82% 85%;
@@ -366,7 +468,6 @@ body {
   transform: translateY(-2.5px) rotate(18deg);
 }
 
-/* Active stepper indicator */
 .pr-stepper-indicator {
   transition:
     transform var(--dur-ui) var(--ease-in-out),
@@ -381,7 +482,7 @@ body {
   transition: border-color var(--dur-micro) var(--ease-out);
 }
 
-/* Reduced motion — system preference OR footer toggle */
+/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .pr-pressable,
   .pr-dropzone,
@@ -390,7 +491,8 @@ body {
   .pr-padlock-shackle,
   .pr-stepper-indicator,
   .pr-switch-thumb,
-  .pr-border-transition {
+  .pr-border-transition,
+  .saas-card-interactive {
     transition-duration: 0ms !important;
   }
 
@@ -413,7 +515,9 @@ html[data-motion="reduced"] .pr-toast,
 html[data-motion="reduced"] .pr-padlock-shackle,
 html[data-motion="reduced"] .pr-stepper-indicator,
 html[data-motion="reduced"] .pr-switch-thumb,
-html[data-motion="reduced"] .pr-border-transition {
+html[data-motion="reduced"] .pr-border-transition,
+html[data-motion="reduced"] .saas-card-interactive,
+html[data-motion="reduced"] [data-slot="interactive-grid"] rect {
   transition-duration: 0ms !important;
 }
 
@@ -428,22 +532,24 @@ html[data-motion="reduced"] .pr-scan-bar {
   animation: none !important;
 }
 
-/* Print stylesheet — crisp audit workpaper for browser Print -> Save PDF (FR-12) */
+/* Print stylesheet — clean audit binder output */
 @media print {
   :root,
-  [data-theme="dark"] {
+  [data-theme="dark"],
+  [data-theme="light"] {
     --color-sheet: #ffffff;
     --color-paper: #ffffff;
-    --color-ink: #18233a;
-    --color-graphite: #56606e;
-    --color-tick: #1f7a4d;
-    --color-redline: #c8323b;
-    --color-rule: #c9d6c3;
+    --color-sheet-raised: #f4f3ef;
+    --color-ink: #141413;
+    --color-graphite: #55534d;
+    --color-tick: #157a4f;
+    --color-redline: #c2303a;
+    --color-rule: #e2dfd7;
   }
 
   body {
     background: #ffffff !important;
-    color: #18233a !important;
+    color: #141413 !important;
   }
 
   .no-print {
@@ -454,15 +560,8 @@ html[data-motion="reduced"] .pr-scan-bar {
     display: block !important;
   }
 
-  .workpaper-margin {
-    border-inline-start: none !important;
-    padding-inline-start: 0 !important;
-    margin-top: 1.5rem;
-    page-break-inside: avoid;
-  }
-
   .workpaper-sheet {
-    border: 1px solid #c9d6c3 !important;
+    border: 1px solid #e2dfd7 !important;
     box-shadow: none !important;
   }
 }

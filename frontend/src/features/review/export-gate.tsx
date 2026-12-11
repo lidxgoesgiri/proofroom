@@ -26,85 +26,96 @@ export function ExportGate({
   return (
     <section
       aria-labelledby="export-gate-heading"
-      className={`rounded-[6px] border p-4 space-y-4 ${
-        unlocked ? "border-tick bg-tick-tint" : "border-field bg-paper"
+      className={`workpaper-sheet overflow-hidden transition-colors ${
+        unlocked ? "border-tick/50 bg-tick-tint" : "border-rule bg-paper"
       }`}
     >
-      <div className="flex items-start gap-3">
-        <ExportGateLock unlocked={unlocked} size={26} className="mt-0.5" />
-        <div className="min-w-0 space-y-1">
-          <h2
-            id="export-gate-heading"
-            className="font-display text-[20px] font-bold text-ink"
+      <div className="flex flex-col justify-between gap-4 p-4 sm:px-6 sm:py-4 lg:flex-row lg:items-center">
+        {/* Left: Lock state + Rolling critical counter */}
+        <div className="flex items-center gap-3.5">
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${
+              unlocked
+                ? "border-tick/40 bg-paper"
+                : "border-rule bg-sheet-raised"
+            }`}
           >
-            Export gate
-          </h2>
-          <p className="text-[15px] font-semibold text-ink tabular-nums">
-            <span
-              key={criticalLeft}
-              data-testid="critical-left-count"
-              className={`pr-counter-roll mr-1.5 font-display text-[25px] font-bold ${
-                unlocked ? "text-tick" : "text-redline"
-              }`}
-            >
-              {criticalLeft}
-            </span>
-            <span>
-              {criticalLeft === 1
-                ? "critical conflict left"
-                : "critical conflicts left"}
-            </span>
-          </p>
+            <ExportGateLock unlocked={unlocked} size={20} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h2 id="export-gate-heading" className="sr-only">
+                Export gate
+              </h2>
+              <p className="text-[15px] font-semibold text-ink tabular-nums">
+                <span
+                  key={criticalLeft}
+                  data-testid="critical-left-count"
+                  className={`pr-counter-roll mr-1.5 font-mono text-[22px] font-semibold ${
+                    unlocked ? "text-tick" : "text-redline"
+                  }`}
+                >
+                  {criticalLeft}
+                </span>
+                <span>
+                  {criticalLeft === 1
+                    ? "critical conflict left"
+                    : "critical conflicts left"}
+                </span>
+              </p>
+            </div>
+            <p className="text-[12.5px] text-graphite">
+              {unlocked
+                ? "All critical conflicts verified with evidence. Server will re-verify on export."
+                : "Decide every critical conflict with primary evidence to unlock export."}
+            </p>
+          </div>
+        </div>
+
+        {/* Right: Metrics + Export CTA */}
+        <div className="flex flex-wrap items-center gap-4 lg:gap-5">
+          <dl className="flex items-center gap-5 border-rule text-[12.5px] tabular-nums lg:border-r lg:pr-5">
+            <div>
+              <dt className="text-muted">Critical</dt>
+              <dd className="mt-0.5 flex items-center gap-1.5 font-mono font-medium text-ink">
+                {unlocked ? <FounderTickMark size={15} /> : null}
+                <span>
+                  {criticalTotal - criticalLeft}/{criticalTotal}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Warnings</dt>
+              <dd className="mt-0.5 font-mono font-medium text-ink">
+                {warningsDecided}/{warningsTotal}
+              </dd>
+            </div>
+          </dl>
+
+          <Button
+            variant={unlocked ? "tick" : "primary"}
+            size="default"
+            className="min-w-[136px]"
+            disabled={!unlocked || exporting}
+            onClick={onExport}
+            data-testid="export-button"
+          >
+            {exporting ? "Exporting…" : "Export"}
+          </Button>
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-2 border-t border-rule pt-3 text-[13px] tabular-nums">
-        <div>
-          <dt className="text-graphite">Critical decided</dt>
-          <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-ink">
-            {unlocked ? <FounderTickMark size={16} /> : null}
-            <span>
-              {criticalTotal - criticalLeft} / {criticalTotal}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-graphite">Warnings reviewed</dt>
-          <dd className="mt-0.5 font-semibold text-ink">
-            {warningsDecided} / {warningsTotal}
-          </dd>
-        </div>
-      </dl>
-
-      {/* 422 Problem banner directly above Export button (UI-07) */}
+      {/* 422 Problem banner directly inside Export Gate (UI-07) */}
       {gateProblem ? (
         <div
           role="alert"
           data-testid="export-gate-problem"
-          className="pr-reveal-up rounded-[5px] border border-redline bg-redline-tint p-3 text-[13px] text-ink"
+          className="pr-reveal-up border-t border-redline/40 bg-redline-tint px-4 py-3 text-[13px] text-ink sm:px-6"
         >
-          <p className="font-semibold text-redline">{gateProblem.title}</p>
-          <p className="mt-0.5">{gateProblem.detail}</p>
+          <span className="font-semibold text-redline">{gateProblem.title}:</span>{" "}
+          <span>{gateProblem.detail}</span>
         </div>
       ) : null}
-
-      <div className="space-y-2">
-        <Button
-          variant={unlocked ? "tick" : "primary"}
-          className="w-full"
-          disabled={!unlocked || exporting}
-          onClick={onExport}
-          data-testid="export-button"
-        >
-          {exporting ? "Exporting…" : "Export"}
-        </Button>
-
-        <p className="text-[12px] leading-[1.45] text-graphite">
-          {unlocked
-            ? "Every critical conflict has a decision and evidence. The server will re-verify before building your fact sheet."
-            : "Decide every critical conflict with supporting evidence to unlock export."}
-        </p>
-      </div>
     </section>
   );
 }

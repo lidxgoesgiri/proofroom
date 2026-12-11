@@ -14,7 +14,7 @@ import {
 } from "@/lib/api/format";
 import type { FixItem } from "@/lib/api/types";
 import { loadExportResult, loadRun, subscribeRunStore } from "@/lib/store/run-store";
-import { AppHeader } from "@/components/app-header";
+import { SiteNavbar } from "@/components/site-navbar";
 import {
   FounderTickMark,
   SourceBadge,
@@ -72,8 +72,8 @@ export function ReportWorkspace() {
         Skip to report
       </a>
 
-      <AppHeader
-        activeStep="decide"
+      <SiteNavbar
+        context="report"
         runId={run?.run_id}
         usage={run?.usage}
         factCount={run?.facts.length}
@@ -90,57 +90,50 @@ export function ReportWorkspace() {
         <div className="workpaper-container">
           {!report ? (
             <section className="workpaper-sheet max-w-xl p-6 sm:p-8 space-y-4">
-              <h1 className="font-display text-[31px] font-bold text-ink">
+              <h1 className="font-editorial text-[36px] text-ink">
                 No exported report yet
               </h1>
-              <p className="prose-measure text-[16px] text-graphite">
+              <p className="prose-measure text-[15.5px] text-graphite">
                 Complete every critical conflict in Review to unlock the export gate and
                 generate your fact sheet and fix list.
               </p>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3 pt-1">
                 <Link
                   href="/review"
-                  className="pr-pressable inline-flex min-h-[44px] items-center justify-center rounded-[5px] border border-ink bg-ink px-5 py-2.5 text-[16px] font-medium text-paper no-underline"
+                  className="pr-pressable inline-flex min-h-[40px] items-center justify-center rounded-full border border-ink bg-ink px-5 py-2 text-[14px] font-medium text-sheet no-underline"
                 >
                   Open review
                 </Link>
                 <Link
-                  href="/#start"
-                  className="pr-pressable pr-hover-ink inline-flex min-h-[44px] items-center justify-center rounded-[5px] border border-field bg-paper px-5 py-2.5 text-[16px] font-medium text-ink no-underline"
+                  href="/workspace"
+                  className="pr-pressable pr-hover-ink pr-hover-surface inline-flex min-h-[40px] items-center justify-center rounded-full border border-rule bg-paper px-5 py-2 text-[14px] font-medium text-ink no-underline"
                 >
-                  Start a new run
+                  Open Workspace
                 </Link>
               </div>
             </section>
           ) : (
             <div className="workpaper-grid items-start">
-              {/* Columns 1–8: Fact Sheet, Fixes per Document, Decision Log, Not Checked */}
+              {/* Columns 1–8: Executive Binder — Fact Sheet, Fixes per Document, Decision Log */}
               <div className="workpaper-main space-y-8">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <FounderTickMark size={24} />
-                      <Badge tone="tick">Checkpoint passed</Badge>
-                    </div>
-                    <h1 className="font-display text-[31px] font-bold text-ink sm:text-[39px]">
-                      Data room fact sheet &amp; readiness report
-                    </h1>
-                    <p className="text-[14px] text-graphite tabular-nums">
-                      {report.decision_log.length} founder decisions recorded ·{" "}
-                      {report.fix_list.length} document updates listed
-                    </p>
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <FounderTickMark size={20} />
+                    <Badge tone="tick">Checkpoint passed</Badge>
                   </div>
-
-                  <Link
-                    href="/review"
-                    className="no-print pr-pressable pr-hover-ink inline-flex min-h-[44px] items-center rounded-[5px] border border-field bg-paper px-4 text-[14px] font-medium text-ink no-underline"
-                  >
-                    Back to review
-                  </Link>
+                  <h1 className="font-editorial text-[38px] text-ink sm:text-[48px]">
+                    Data room fact sheet &amp; readiness report
+                  </h1>
+                  <p className="font-mono text-[12.5px] text-muted tabular-nums">
+                    {report.decision_log.length}{" "}
+                    {report.decision_log.length === 1 ? "founder decision" : "founder decisions"}{" "}
+                    recorded · {report.fix_list.length}{" "}
+                    {report.fix_list.length === 1 ? "document update" : "document updates"} listed
+                  </p>
                 </div>
 
                 {/* Download & Print Toolbar (FR-12) */}
-                <div className="no-print flex flex-wrap gap-2.5">
+                <div className="no-print flex flex-wrap gap-2">
                   <Button
                     variant="primary"
                     size="sm"
@@ -152,7 +145,7 @@ export function ReportWorkspace() {
                       )
                     }
                   >
-                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Fact sheet (.md)</span>
                   </Button>
                   <Button
@@ -166,7 +159,7 @@ export function ReportWorkspace() {
                       )
                     }
                   >
-                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Readiness report (.md)</span>
                   </Button>
                   <Button
@@ -180,7 +173,7 @@ export function ReportWorkspace() {
                       )
                     }
                   >
-                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Fix list (.csv)</span>
                   </Button>
                   <Button
@@ -194,7 +187,7 @@ export function ReportWorkspace() {
                       )
                     }
                   >
-                    <Download className="h-4 w-4" aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Decision log (.json)</span>
                   </Button>
                   <Button
@@ -202,51 +195,48 @@ export function ReportWorkspace() {
                     size="sm"
                     onClick={() => window.print()}
                   >
-                    <Printer className="h-4 w-4" aria-hidden="true" />
+                    <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Print / Save PDF</span>
                   </Button>
                 </div>
 
                 {/* Fact Sheet Table */}
                 <section aria-labelledby="fact-sheet-heading" className="workpaper-sheet overflow-hidden">
-                  <div className="border-b border-rule bg-sheet-raised px-5 py-3">
-                    <h2
-                      id="fact-sheet-heading"
-                      className="font-display text-[20px] font-bold text-ink"
-                    >
+                  <div className="border-b border-rule bg-sheet-raised/70 px-5 py-3.5">
+                    <h2 id="fact-sheet-heading" className="font-display text-[18px] text-ink">
                       Verified fact sheet
                     </h2>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-[14px]">
+                    <table className="w-full border-collapse text-left text-[13.5px]">
                       <thead>
-                        <tr className="border-b border-rule text-[13px] font-medium text-graphite">
-                          <th className="px-4 py-2.5">Fact</th>
-                          <th className="px-4 py-2.5 text-right">Value</th>
-                          <th className="px-4 py-2.5">As of</th>
-                          <th className="px-4 py-2.5">Source</th>
-                          <th className="px-4 py-2.5">Evidence / status</th>
+                        <tr className="border-b border-rule font-mono text-[11.5px] text-muted">
+                          <th className="px-4 py-2.5 font-normal">Fact</th>
+                          <th className="px-4 py-2.5 text-right font-normal">Value</th>
+                          <th className="px-4 py-2.5 font-normal">As of</th>
+                          <th className="px-4 py-2.5 font-normal">Source</th>
+                          <th className="px-4 py-2.5 font-normal">Evidence / status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-rule">
                         {report.fact_sheet.map((row) => (
-                          <tr key={row.fact}>
+                          <tr key={row.fact} className="pr-hover-surface">
                             <td className="px-4 py-3 font-medium text-ink whitespace-nowrap">
                               {formatFactName(row.fact)}
                             </td>
-                            <td className="px-4 py-3 text-right font-semibold tabular-nums text-ink whitespace-nowrap">
+                            <td className="px-4 py-3 text-right font-mono font-medium tabular-nums text-ink whitespace-nowrap">
                               {formatValue(row.value, row.unit)}
                             </td>
-                            <td className="px-4 py-3 tabular-nums text-graphite whitespace-nowrap">
+                            <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-muted whitespace-nowrap">
                               {formatPeriod(row.as_of)}
                             </td>
-                            <td className="px-4 py-3 text-[13px] text-graphite">
+                            <td className="px-4 py-3 font-mono text-[12px] text-graphite">
                               {row.source}
                             </td>
-                            <td className="px-4 py-3 text-[13px]">
+                            <td className="px-4 py-3 text-[12.5px]">
                               <span className="inline-flex items-start gap-1.5">
                                 {row.decision ? (
-                                  <FounderTickMark size={16} className="mt-0.5" />
+                                  <FounderTickMark size={15} className="mt-0.5" />
                                 ) : null}
                                 <span
                                   className={row.decision ? "font-medium text-ink" : "text-graphite"}
@@ -262,15 +252,15 @@ export function ReportWorkspace() {
                   </div>
 
                   {glossaryItems.length > 0 ? (
-                    <div className="border-t border-rule bg-sheet-raised px-5 py-4 space-y-2">
-                      <h3 className="font-display text-[16px] font-semibold text-ink">
+                    <div className="border-t border-rule bg-sheet-raised/70 px-5 py-4 space-y-2">
+                      <h3 className="font-display text-[15px] text-ink">
                         Definition glossary
                       </h3>
                       <ul className="space-y-1 text-[13px] text-ink">
                         {glossaryItems.map((item, i) => (
                           <li key={`${item.fact}-${item.key}-${i}`}>
                             <strong>{formatFactName(item.fact)}</strong> ({item.key}):{" "}
-                            {item.definition}
+                            <span className="text-graphite">{item.definition}</span>
                           </li>
                         ))}
                       </ul>
@@ -280,11 +270,8 @@ export function ReportWorkspace() {
 
                 {/* Document Fix List */}
                 <section aria-labelledby="fix-list-heading" className="workpaper-sheet overflow-hidden">
-                  <div className="border-b border-rule bg-sheet-raised px-5 py-3">
-                    <h2
-                      id="fix-list-heading"
-                      className="font-display text-[20px] font-bold text-ink"
-                    >
+                  <div className="border-b border-rule bg-sheet-raised/70 px-5 py-3.5">
+                    <h2 id="fix-list-heading" className="font-display text-[18px] text-ink">
                       Documents to fix before sharing ({report.fix_list.length})
                     </h2>
                   </div>
@@ -299,21 +286,21 @@ export function ReportWorkspace() {
                         <div key={doc} className="p-5 space-y-3">
                           <div className="flex items-center gap-2">
                             <SourceBadge code={sourceCodeForDoc(doc)} />
-                            <h3 className="font-semibold text-[16px] text-ink">{doc}</h3>
+                            <h3 className="font-mono text-[14px] font-medium text-ink">{doc}</h3>
                             <Badge tone="neutral">{items.length}</Badge>
                           </div>
 
-                          <ul className="space-y-2 text-[14px]">
+                          <ul className="space-y-2 text-[13.5px]">
                             {items.map((item, idx) => (
                               <li
                                 key={`${item.conflict_id}-${item.location}-${idx}`}
-                                className="rounded-[5px] border border-rule bg-sheet-raised px-3.5 py-2.5"
+                                className="rounded-[10px] border border-rule bg-sheet-raised/60 px-3.5 py-2.5"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="font-medium text-ink">
                                     {item.location} · {formatFactName(item.fact)}
                                   </span>
-                                  <span className="font-mono text-[12px] text-graphite">
+                                  <span className="font-mono text-[11.5px] text-muted">
                                     {item.conflict_id}
                                   </span>
                                 </div>
@@ -331,11 +318,8 @@ export function ReportWorkspace() {
 
                 {/* Decision Log */}
                 <section aria-labelledby="decision-log-heading" className="workpaper-sheet overflow-hidden">
-                  <div className="border-b border-rule bg-sheet-raised px-5 py-3">
-                    <h2
-                      id="decision-log-heading"
-                      className="font-display text-[20px] font-bold text-ink"
-                    >
+                  <div className="border-b border-rule bg-sheet-raised/70 px-5 py-3.5">
+                    <h2 id="decision-log-heading" className="font-display text-[18px] text-ink">
                       Founder decision log
                     </h2>
                   </div>
@@ -346,12 +330,12 @@ export function ReportWorkspace() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             {entry.type !== "defer" ? (
-                              <FounderTickMark size={18} />
+                              <FounderTickMark size={16} />
                             ) : null}
-                            <span className="font-mono text-[13px] font-semibold text-graphite">
+                            <span className="font-mono text-[12px] text-muted">
                               {entry.conflict_id}
                             </span>
-                            <span className="font-semibold text-[15px] text-ink">
+                            <span className="font-medium text-[14.5px] text-ink">
                               {formatFactName(entry.fact)}
                             </span>
                             <Badge tone={entry.type === "defer" ? "neutral" : "tick"}>
@@ -360,16 +344,19 @@ export function ReportWorkspace() {
                           </div>
                           <time
                             dateTime={entry.decided_at}
-                            className="text-[12px] tabular-nums text-graphite"
+                            className="font-mono text-[11.5px] tabular-nums text-muted"
                           >
                             {formatTimestamp(entry.decided_at)}
                           </time>
                         </div>
 
                         {entry.evidence ? (
-                          <p className="text-[13px] text-ink">
+                          <p className="text-[13px] text-graphite">
                             Evidence:{" "}
-                            <strong>{entry.evidence.document}</strong> ({entry.evidence.kind})
+                            <strong className="font-medium text-ink">
+                              {entry.evidence.document}
+                            </strong>{" "}
+                            ({entry.evidence.kind})
                           </p>
                         ) : null}
                         {entry.reason ? (
@@ -383,17 +370,17 @@ export function ReportWorkspace() {
 
               {/* Columns 9–12: Attach Evidence Checklist, Legend, Not Checked, Usage */}
               <div className="workpaper-margin space-y-5">
-                <section className="rounded-md border border-tick bg-tick-tint p-4 space-y-2.5">
-                  <h2 className="font-display text-[18px] font-bold text-tick">
+                <section className="workpaper-sheet border-tick/50 bg-tick-tint p-5 space-y-3">
+                  <h2 className="font-display text-[17px] text-tick">
                     Attach to the data room
                   </h2>
                   {evidenceChecklist.length === 0 ? (
                     <p className="text-[13px] text-graphite">No evidence documents listed.</p>
                   ) : (
-                    <ul className="space-y-1.5 text-[13px] text-ink">
+                    <ul className="space-y-2 text-[13px] text-ink">
                       {evidenceChecklist.map((ev) => (
                         <li key={ev} className="flex items-start gap-2">
-                          <FounderTickMark size={16} className="mt-0.5" />
+                          <FounderTickMark size={15} className="mt-0.5" />
                           <span>{ev}</span>
                         </li>
                       ))}
@@ -405,10 +392,8 @@ export function ReportWorkspace() {
 
                 {run ? (
                   <>
-                    <section className="rounded-md border border-rule bg-paper p-4 space-y-2 text-[13px] text-graphite">
-                      <h2 className="font-display text-[16px] font-semibold text-ink">
-                        Not checked
-                      </h2>
+                    <section className="workpaper-sheet p-5 space-y-2 text-[13px] text-graphite">
+                      <h2 className="font-display text-[16px] text-ink">Not checked</h2>
                       <ul className="list-disc space-y-1 pl-4">
                         {run.not_checked.map((item) => (
                           <li key={item}>{item}</li>
@@ -416,26 +401,30 @@ export function ReportWorkspace() {
                       </ul>
                     </section>
 
-                    <section className="rounded-md border border-rule bg-paper p-4 space-y-1.5 text-[13px] tabular-nums text-graphite">
-                      <h2 className="font-display text-[16px] font-semibold text-ink">
-                        Run statistics
-                      </h2>
+                    <section className="workpaper-sheet p-5 space-y-1.5 text-[13px] tabular-nums text-graphite">
+                      <h2 className="font-display text-[16px] text-ink">Run statistics</h2>
                       <p>
-                        Extraction mode: <strong className="text-ink">{run.usage.mode}</strong>
+                        Extraction mode:{" "}
+                        <strong className="font-mono text-ink">{run.usage.mode}</strong>
                         {run.usage.model ? ` (${run.usage.model})` : ""}
                       </p>
                       <p>
-                        LLM calls: <strong className="text-ink">{run.usage.llm_calls}</strong> ·
+                        LLM calls:{" "}
+                        <strong className="font-mono text-ink">{run.usage.llm_calls}</strong> ·
                         Tokens:{" "}
-                        <strong className="text-ink">
+                        <strong className="font-mono text-ink">
                           {run.usage.tokens.toLocaleString("en-US")}
                         </strong>
                       </p>
                       <p>
                         Quotes checked:{" "}
-                        <strong className="text-ink">{run.usage.quotes_checked}</strong> ·
-                        Rejected:{" "}
-                        <strong className="text-ink">{run.usage.quotes_rejected}</strong>
+                        <strong className="font-mono text-ink">
+                          {run.usage.quotes_checked}
+                        </strong>{" "}
+                        · Rejected:{" "}
+                        <strong className="font-mono text-ink">
+                          {run.usage.quotes_rejected}
+                        </strong>
                       </p>
                     </section>
                   </>
