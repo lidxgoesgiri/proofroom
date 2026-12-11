@@ -103,12 +103,13 @@ export function ConflictCard({
   const [evidenceDoc, setEvidenceDoc] = useState<string>(
     decision?.evidence?.document ?? "",
   );
-  const [evidenceKind, setEvidenceKind] = useState<EvidenceKind>(
-    decision?.evidence?.kind ?? "accounting",
+  // No default: the founder states what kind of document proves the value.
+  const [evidenceKind, setEvidenceKind] = useState<EvidenceKind | "">(
+    decision?.evidence?.kind ?? "",
   );
   const [reason, setReason] = useState<string>(decision?.reason ?? "");
   const [fieldError, setFieldError] = useState<{
-    target: "option" | "value" | "definitions" | "evidence" | "reason";
+    target: "option" | "value" | "definitions" | "evidence" | "kind" | "reason";
     message: string;
   } | null>(null);
 
@@ -118,6 +119,7 @@ export function ConflictCard({
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const valueInputRef = useRef<HTMLInputElement>(null);
   const evidenceInputRef = useRef<HTMLInputElement>(null);
+  const evidenceKindRef = useRef<HTMLSelectElement>(null);
   const reasonInputRef = useRef<HTMLTextAreaElement>(null);
   const firstDefInputRef = useRef<HTMLInputElement>(null);
   const tickCircleRef = useRef<SVGCircleElement>(null);
@@ -277,6 +279,12 @@ export function ConflictCard({
       return;
     }
 
+    if (type !== "defer" && !evidenceKind) {
+      setFieldError({ target: "kind", message: "Choose the evidence type." });
+      evidenceKindRef.current?.focus();
+      return;
+    }
+
     onDecide({
       conflict_id: conflict.id,
       type,
@@ -286,18 +294,27 @@ export function ConflictCard({
       evidence:
         type === "defer"
           ? null
-          : { document: evidenceDoc.trim(), kind: evidenceKind },
+          : { document: evidenceDoc.trim(), kind: evidenceKind as EvidenceKind },
       reason: reason.trim() || null,
       decided_at: new Date().toISOString(),
     });
   };
 
-  const displacedOption =
+  // Stated values the decision replaces, one per displayed value; derived options are formulas, not claims.
+  const resolvedText =
     activePreview && activePreview.resolved_value !== null
-      ? conflict.options.find(
-          (o) => Math.abs(o.value - (activePreview.resolved_value ?? 0)) > 1e-6,
-        )
+      ? formatValue(activePreview.resolved_value, conflict.unit)
       : null;
+  const replacedOptions = resolvedText
+    ? conflict.options.filter(
+        (o, i, all) =>
+          !o.derived &&
+          formatValue(o.value, conflict.unit) !== resolvedText &&
+          all.findIndex(
+            (x) => !x.derived && formatValue(x.value, conflict.unit) === formatValue(o.value, conflict.unit),
+          ) === i,
+      )
+    : [];
 
   const summaryDecisionText = (() => {
     if (!decision) return null;
@@ -648,10 +665,10 @@ export function ConflictCard({
               <div className="pr-reveal-up rounded-[12px] border border-rule bg-sheet-raised p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[12.5px] font-semibold text-ink">Impact preview</p>
-                  {displacedOption ? (
+                  {replacedOptions.length === 1 ? (
                     <Badge tone="neutral" className="font-mono tabular-nums">
                       {formatDelta(
-                        displacedOption.value,
+                        replacedOptions[0].value,
                         activePreview.resolved_value,
                         conflict.unit,
                       )}
@@ -660,11 +677,11 @@ export function ConflictCard({
                 </div>
 
                 <div className="flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
-                  {displacedOption ? (
-                    <span className="text-[15px] text-muted line-through">
-                      {formatValue(displacedOption.value, conflict.unit)}
+                  {replacedOptions.map((o) => (
+                    <span key={o.fact_id} className="text-[15px] text-muted line-through">
+                      {formatValue(o.value, conflict.unit)}
                     </span>
-                  ) : null}
+                  ))}
                   <span className="text-[22px] font-medium text-ink">
                     {formatValue(activePreview.resolved_value, conflict.unit)}
                   </span>
@@ -756,18 +773,39 @@ export function ConflictCard({
                     Evidence type
                   </label>
                   <select
+                    ref={evidenceKindRef}
                     id={evidenceKindId}
                     name="evidence_kind"
+                    required
                     value={evidenceKind}
-                    onChange={(e) => setEvidenceKind(e.target.value as EvidenceKind)}
-                    className="w-full min-h-[42px] rounded-[10px] border border-rule-strong bg-sheet px-3 py-2 text-[16px] text-ink sm:text-[14.5px]"
+                    onChange={(e) => {
+                      setEvidenceKind(e.target.value as EvidenceKind);
+                      if (fieldError?.target === "kind") setFieldError(null);
+                    }}
+                    aria-invalid={fieldError?.target === "kind" ? "true" : undefined}
+                    aria-describedby={fieldError?.target === "kind" ? `${evidenceKindId}-error` : undefined}
+                    className={`w-full min-h-[42px] rounded-[10px] border bg-sheet px-3 py-2 text-[16px] text-ink sm:text-[14.5px] ${
+                      fieldError?.target === "kind" ? "border-redline" : "border-rule-strong"
+                    }`}
                   >
+                    <option value="" disabled>
+                      Choose type…
+                    </option>
                     {EVIDENCE_KINDS.map((k) => (
                       <option key={k.value} value={k.value}>
                         {k.label}
                       </option>
                     ))}
                   </select>
+                  {fieldError?.target === "kind" ? (
+                    <p
+                      id={`${evidenceKindId}-error`}
+                      role="alert"
+                      className="pr-reveal-up text-[13px] font-medium text-redline"
+                    >
+                      {fieldError.message}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             ) : null}

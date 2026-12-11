@@ -144,6 +144,35 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
     expect(evidenceInput).toHaveFocus();
   });
 
+  it("requires the founder to choose an evidence type: nothing is preselected", async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={onDecide}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    const kind = screen.getByLabelText(/Evidence type/i);
+    expect(kind).toHaveValue("");
+
+    await user.click(screen.getAllByRole("radio")[1]);
+    await user.type(screen.getByLabelText(/Supporting evidence/i), "Share register, 30 Nov 2026");
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+
+    expect(onDecide).not.toHaveBeenCalled();
+    expect(screen.getByText("Choose the evidence type.")).toBeInTheDocument();
+    expect(kind).toHaveAttribute("aria-invalid", "true");
+    expect(kind).toHaveFocus();
+  });
+
   it("submits a complete decision once an option and evidence are provided", async () => {
     const user = userEvent.setup();
     const onDecide = vi.fn();
@@ -165,6 +194,7 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
 
     const evidenceInput = screen.getByLabelText(/Supporting evidence/i);
     await user.type(evidenceInput, "Stripe billing export, Oct 2026");
+    await user.selectOptions(screen.getByLabelText(/Evidence type/i), "accounting");
 
     await user.click(screen.getByRole("button", { name: /^Decide$/i }));
 
