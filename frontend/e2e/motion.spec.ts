@@ -309,6 +309,7 @@ test.describe("Review Master-Detail workbench & 422 problem+json gate (UI-07)", 
     const radios = card.getByRole("radio");
     await radios.nth(1).check();
     await card.getByLabel(/Supporting evidence/i).fill("Stripe export, Oct 2026");
+    await card.getByLabel(/Evidence type/i).selectOption("accounting");
     await card.getByRole("button", { name: /^Decide$/i }).click();
 
     await expect(page.getByTestId("critical-left-count")).toHaveText("0");

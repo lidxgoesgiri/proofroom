@@ -361,6 +361,12 @@ export function UploadWorkbench({
                   <p className="text-[13.5px] text-graphite">
                     Drag and drop files into each slot below. Maximum combined size is 4 MB.
                   </p>
+                  <p className="max-w-[60ch] text-[13px] text-graphite" data-testid="privacy-note">
+                    Files are processed in memory and never stored. Your cap table and financial
+                    model stay on the server; only deck and update lines that contain figures are
+                    sent to the AI model provider, which may log them. For a confidential data
+                    room, run Proofroom locally with Ollama.
+                  </p>
                 </div>
 
                 <div className="w-full max-w-[180px] space-y-1.5 text-right">

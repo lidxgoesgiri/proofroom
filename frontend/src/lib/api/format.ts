@@ -1,4 +1,5 @@
 import type { SourceCode } from "@/components/tickmarks";
+import type { Usage } from "@/lib/api/types";
 
 const FACT_LABELS: Record<string, string> = {
   mrr: "MRR",
@@ -46,6 +47,12 @@ const decFmt = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
+// Two decimals for percentages, so 66.67% (cap table) and 66.7% (deck) stay distinguishable.
+const pctFmt = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 2,
+});
+
 export function formatFactName(key: string): string {
   return FACT_LABELS[key] ?? key.replaceAll("_", " ");
 }
@@ -62,7 +69,7 @@ export function formatValue(value: number | null | undefined, unit: string): str
     return eurFmt.format(value);
   }
   if (unit === "%") {
-    return `${decFmt.format(value)}%`;
+    return `${pctFmt.format(value)}%`;
   }
   if (unit === "months") {
     return `${decFmt.format(value)} months`;
@@ -81,7 +88,7 @@ export function formatDelta(from: number, to: number, unit: string): string {
     return `${sign}${eurFmt.format(abs)}`;
   }
   if (unit === "%") {
-    return `${sign}${decFmt.format(abs)} pts`;
+    return `${sign}${pctFmt.format(abs)} pts`;
   }
   if (unit === "months") {
     return `${sign}${decFmt.format(abs)} mo`;
@@ -123,4 +130,29 @@ export function formatElapsed(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+/**
+ * Plain-language note on how a run read the deck and updates, from usage.mode and usage.fallback_path.
+ * Null when the configured model read everything (or the run is the recorded demo).
+ */
+export function runNotice(usage: Usage): string | null {
+  const path = usage.fallback_path ?? [];
+  if (usage.mode === "regex") {
+    return "Ran without AI: no model was available (free limit reached or none configured), so figures in your deck and updates may be missing. Cap table and financial model facts are complete. Add your own Groq key on the upload screen to run with a model.";
+  }
+  if (usage.mode !== "llm" && usage.mode !== "ollama") return null;
+  const notes: string[] = [];
+  if (path.some((p) => p.startsWith("byok/") && p.endsWith(":ok"))) {
+    notes.push("Using your Groq key.");
+  } else if (usage.model && path.some((p) => /:(429|limited)$/.test(p))) {
+    notes.push(`Ran with ${usage.model} because the primary model is busy.`);
+  }
+  if (path.includes("regex") || path.includes("budget:regex")) {
+    notes.push("Part of your documents ran without AI after the models failed, so some figures may be missing.");
+  }
+  if (usage.truncated) {
+    notes.push("Some lines did not fit the token budget and were not read; they are listed under Not checked.");
+  }
+  return notes.length > 0 ? notes.join(" ") : null;
 }

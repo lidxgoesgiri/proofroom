@@ -295,12 +295,13 @@ export function AuditScrubSection() {
     : Math.min(1, Math.max(0, (progress - 0.2) / 0.22));
   const liveVariance = (activeCase.varianceTarget * varianceFraction).toFixed(1);
 
-  const jumpToProgress = (targetProgress: number) => {
+  // immediate for the slider: a held arrow key must not queue behind a 0.9 s glide.
+  const jumpToProgress = (targetProgress: number, immediate = false) => {
     const clamped = Math.min(1, Math.max(0, targetProgress));
     const st = triggerRef.current;
     if (st && isPinnedDesktop && !reducedMotion) {
       const targetY = st.start + (st.end - st.start) * clamped;
-      scrollTo(targetY);
+      scrollTo(targetY, { immediate });
       return;
     }
     setManualProgress(clamped);
@@ -455,7 +456,7 @@ export function AuditScrubSection() {
                       max={100}
                       step={2}
                       value={Math.round(progress * 100)}
-                      onChange={(e) => jumpToProgress(Number(e.target.value) / 100)}
+                      onChange={(e) => jumpToProgress(Number(e.target.value) / 100, true)}
                       aria-label="Scrub audit reconciliation timeline"
                       data-testid="audit-scrub-slider"
                       className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-rule accent-tick"

@@ -75,6 +75,7 @@ export function SiteNavbar({
         {/* Left: Brand mark (always returns to `/` overview) */}
         <Link
           href="/"
+          aria-label="Proofroom home"
           className="inline-flex min-h-[40px] shrink-0 items-center gap-2.5 text-[16px] font-semibold tracking-[-0.02em] text-ink no-underline"
         >
           <ProofroomLogo size="md" />

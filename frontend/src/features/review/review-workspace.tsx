@@ -21,7 +21,7 @@ import {
   loadRecordedDemo,
   runDemoDataRoom,
 } from "@/lib/api/client";
-import { formatFactName, formatPeriod, formatTimestamp } from "@/lib/api/format";
+import { formatFactName, formatPeriod, formatTimestamp, runNotice } from "@/lib/api/format";
 import type { CheckpointProblem, Decision, Problem } from "@/lib/api/types";
 import {
   getEmptyDecisionsSnapshot,
@@ -206,6 +206,8 @@ export function ReviewWorkspace() {
         );
         const target = nextOpenCritical ?? nextOpenAny;
         setSelectedConflictId(target ? target.id : decision.conflict_id);
+        // Keyboard and screen-reader users land on the next card instead of the page body.
+        window.setTimeout(() => inspectorCardRef.current?.focus({ preventScroll: true }), 60);
       }
     },
     [captureFlipState, decisions, run],
@@ -273,6 +275,8 @@ export function ReviewWorkspace() {
       setDemoLoading(false);
     }
   };
+
+  const notice = run ? runNotice(run.usage) : null;
 
   const handleStepConflict = (delta: -1 | 1) => {
     if (filteredConflicts.length === 0 || activeIndex < 0) return;
@@ -366,6 +370,15 @@ export function ReviewWorkspace() {
                       Live run unavailable: {demoError}
                     </p>
                   ) : null}
+                  {notice ? (
+                    <p
+                      role="status"
+                      data-testid="run-notice"
+                      className="max-w-[70ch] rounded-[8px] border border-rule bg-sheet-raised px-3.5 py-2.5 text-[13.5px] text-ink"
+                    >
+                      {notice}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="inline-flex rounded-full border border-rule bg-paper p-1">
@@ -433,7 +446,7 @@ export function ReviewWorkspace() {
                       </div>
 
                       <div
-                        role="tablist"
+                        role="group"
                         aria-label="Filter conflicts"
                         className="flex flex-wrap gap-1.5"
                       >
@@ -457,8 +470,7 @@ export function ReviewWorkspace() {
                             <button
                               key={tab.id}
                               type="button"
-                              role="tab"
-                              aria-selected={active}
+                              aria-pressed={active}
                               onClick={() => setFilter(tab.id)}
                               className={`pr-pressable min-h-[30px] rounded-full border px-2.5 text-[12px] font-medium tabular-nums cursor-pointer ${
                                 active

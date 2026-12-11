@@ -13,7 +13,8 @@ import { loadLandingGsap } from "@/lib/motion/gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 
 interface LandingScrollContextValue {
-  scrollTo: (target: string | HTMLElement | number) => void;
+  // immediate: jump without the eased glide, for direct manipulation such as a range slider.
+  scrollTo: (target: string | HTMLElement | number, options?: { immediate?: boolean }) => void;
 }
 
 const LandingScrollContext = createContext<LandingScrollContextValue>({
@@ -92,7 +93,7 @@ export function LandingLenisProvider({ children }: { children: ReactNode }) {
   }, [reducedMotion]);
 
   const scrollTo = useCallback(
-    (target: string | HTMLElement | number) => {
+    (target: string | HTMLElement | number, options?: { immediate?: boolean }) => {
       if (reducedMotion || !lenisRef.current) {
         if (typeof target === "number") {
           window.scrollTo({ top: target, behavior: "auto" });
@@ -106,8 +107,10 @@ export function LandingLenisProvider({ children }: { children: ReactNode }) {
       }
 
       lenisRef.current.scrollTo(target, {
-        offset: -72,
+        // Lenis adds the offset to numeric targets too; only element targets need room for the sticky header.
+        offset: typeof target === "number" ? 0 : -72,
         duration: 0.9,
+        immediate: options?.immediate,
       });
     },
     [reducedMotion],

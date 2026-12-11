@@ -75,6 +75,7 @@ export function loadRun(): RunResult | null {
 
 export function saveDecisions(decisions: Record<string, Decision>): void {
   safeWrite(DECISIONS_KEY, decisions);
+  safeRemove(EXPORT_KEY); // an export made before this decision no longer matches it
   notify();
 }
 

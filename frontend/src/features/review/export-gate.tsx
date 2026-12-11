@@ -1,8 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import type { CheckpointProblem, Problem } from "@/lib/api/types";
 import { ExportGateLock, FounderTickMark } from "@/components/tickmarks";
 import { Button } from "@/components/ui/button";
+
+// The run itself can no longer be exported; a new run is the only way forward.
+const RERUN_PROBLEMS = new Set([
+  "/problems/run-expired",
+  "/problems/signature-invalid",
+  "/problems/rules-version-mismatch",
+]);
 
 export function ExportGate({
   criticalTotal,
@@ -114,6 +122,18 @@ export function ExportGate({
         >
           <span className="font-semibold text-redline">{gateProblem.title}:</span>{" "}
           <span>{gateProblem.detail}</span>
+          {RERUN_PROBLEMS.has(gateProblem.type) ? (
+            <>
+              {" "}
+              <Link
+                href="/workspace"
+                data-testid="rerun-link"
+                className="font-medium text-ink underline underline-offset-2"
+              >
+                Start a new check
+              </Link>
+            </>
+          ) : null}
         </div>
       ) : null}
     </section>
