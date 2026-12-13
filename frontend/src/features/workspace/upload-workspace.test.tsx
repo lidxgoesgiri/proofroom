@@ -87,4 +87,20 @@ describe("UploadWorkbench validation and honest waiting panel (UI-08)", () => {
 
     expect(screen.getAllByRole("button", { name: /^Remove 2026-/ })).toHaveLength(2);
   });
+
+  it("refuses more than 12 investor updates", () => {
+    render(
+      <MotionPreferencesProvider>
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
+      </MotionPreferencesProvider>,
+    );
+
+    const updatesInput = screen.getByLabelText(/Investor updates/i) as HTMLInputElement;
+    const files = Array.from({ length: 13 }, (_, i) =>
+      new File([`# ${i}`], `2026-${String(i + 1).padStart(2, "0")}-x.md`, { type: "text/markdown" }),
+    );
+    fireEvent.change(updatesInput, { target: { files } });
+
+    expect(screen.getByText(/Upload at most 12 investor updates/i)).toBeInTheDocument();
+  });
 });

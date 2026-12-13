@@ -306,7 +306,7 @@ export function TickmarkLegend({
           <dt className="flex w-7 shrink-0 justify-center pt-0.5">
             <ExportGateLock unlocked={false} size={18} />
           </dt>
-          <dd className="min-w-0">Export gate — unlocks when critical conflicts hit 0</dd>
+          <dd className="min-w-0">Export gate — unlocks when critical conflicts hit&nbsp;0</dd>
         </div>
       </dl>
     </aside>

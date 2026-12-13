@@ -59,7 +59,6 @@ interface LiveScenario {
     isFormula?: boolean;
   };
   evidenceSample: string;
-  fixTarget: string;
 }
 
 const LIVE_SCENARIOS: LiveScenario[] = [
@@ -87,7 +86,6 @@ const LIVE_SCENARIOS: LiveScenario[] = [
       isFormula: true,
     },
     evidenceSample: "Stripe billing ledger, Oct 2026",
-    fixTarget: "deck.md, Slide 3",
   },
   {
     id: "C-07",
@@ -113,7 +111,6 @@ const LIVE_SCENARIOS: LiveScenario[] = [
       isFormula: true,
     },
     evidenceSample: "Qonto bank statement, Oct 2026",
-    fixTarget: "deck.md, Slide 6",
   },
   {
     id: "C-08",
@@ -139,7 +136,6 @@ const LIVE_SCENARIOS: LiveScenario[] = [
       isFormula: true,
     },
     evidenceSample: "Signed register of shares, Nov 2026",
-    fixTarget: "cap_table.csv, Row 8",
   },
   {
     id: "C-09",
@@ -165,7 +161,6 @@ const LIVE_SCENARIOS: LiveScenario[] = [
       isFormula: true,
     },
     evidenceSample: "Board resolution BSPCE, 2026",
-    fixTarget: "deck.md, Slide 7",
   },
 ];
 
@@ -295,6 +290,8 @@ export function HeroSection({
 
   const scenario = LIVE_SCENARIOS.find((s) => s.id === activeId) ?? LIVE_SCENARIOS[0];
   const chosenSide = selectedSides[scenario.id] ?? null;
+  const replaced = chosenSide === "left" ? scenario.right : scenario.left;
+  const fixTarget = replaced.isFormula ? `${replaced.doc} inputs` : `${replaced.doc}, ${replaced.location}`;
   const hasEvidence = Boolean(evidenced[scenario.id]);
   const isVerified = Boolean(chosenSide && hasEvidence);
   const chosenOption =
@@ -666,7 +663,7 @@ export function HeroSection({
                         Fact sheet updated to{" "}
                         <strong className="font-mono text-ink">{chosenOption.value}</strong>.
                         Fix queued for{" "}
-                        <strong className="font-mono text-ink">{scenario.fixTarget}</strong>.
+                        <strong className="font-mono text-ink">{fixTarget}</strong>.
                       </>
                     ) : chosenOption ? (
                       "Check the supporting evidence box above to verify this decision."
