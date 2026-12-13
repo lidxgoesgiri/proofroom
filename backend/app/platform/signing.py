@@ -6,7 +6,8 @@ import json
 from typing import Any
 
 PREFIX = "hmac-sha256:"
-SIGNED = ("run_id", "created_at", "expires_at", "rules_version", "extractor_version", "facts", "conflicts")
+SIGNED = ("run_id", "created_at", "expires_at", "rules_version", "extractor_version", "facts", "conflicts",
+          "not_checked", "usage")
 
 
 def _canonical(payload: dict[str, Any]) -> bytes:

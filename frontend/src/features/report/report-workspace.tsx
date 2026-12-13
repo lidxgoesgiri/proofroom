@@ -130,6 +130,7 @@ export function ReportWorkspace() {
                     recorded · {report.fix_list.length}{" "}
                     {report.fix_list.length === 1 ? "document update" : "document updates"} listed
                   </p>
+                  <p className="text-[13px] text-graphite">Not a legal, tax or accounting audit.</p>
                 </div>
 
                 {/* Download & Print Toolbar (FR-12) */}
@@ -325,6 +326,12 @@ export function ReportWorkspace() {
                   </div>
 
                   <div className="divide-y divide-rule">
+                    {report.decision_log.length === 0 ? (
+                      <p className="p-4 text-[13px] text-graphite sm:px-5">
+                        No decisions recorded
+                        {run && run.conflicts.length === 0 ? ": this run found no conflicts." : "."}
+                      </p>
+                    ) : null}
                     {report.decision_log.map((entry) => (
                       <div key={entry.conflict_id} className="p-4 sm:px-5 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -341,6 +348,14 @@ export function ReportWorkspace() {
                             <Badge tone={entry.type === "defer" ? "neutral" : "tick"}>
                               {entry.type}
                             </Badge>
+                            {entry.value != null ? (
+                              <span className="font-mono text-[13px] tabular-nums text-ink">
+                                {formatValue(
+                                  entry.value,
+                                  run?.conflicts.find((c) => c.id === entry.conflict_id)?.unit ?? "",
+                                )}
+                              </span>
+                            ) : null}
                           </div>
                           <time
                             dateTime={entry.decided_at}

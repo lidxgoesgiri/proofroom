@@ -30,11 +30,13 @@ def lines(docs: Documents) -> tuple[list[ingest.Line], list[ingest.Line], list[s
 
 
 def finish(facts: list[Fact], usage: Usage, not_checked: list[str], settings: Settings,
-           disabled: frozenset[str] = frozenset()) -> RunResult:
-    """Reconcile, stamp versions and the 24-hour validity, then sign."""
+           disabled: frozenset[str] = frozenset(), started: float | None = None) -> RunResult:
+    """Reconcile, stamp versions and the 24-hour validity, then sign. Nothing may change the run after signing."""
     t = time.perf_counter()
     conflicts = reconcile(facts, disabled)
     usage.stage_ms["reconcile"] = int((time.perf_counter() - t) * 1000)
+    if started is not None:
+        usage.duration_ms = int((time.perf_counter() - started) * 1000)
     now = datetime.now(UTC).replace(microsecond=0)
     result = RunResult(run_id=f"run_{secrets.token_hex(3)}", created_at=now.isoformat(),
                        expires_at=(now + timedelta(hours=RUN_TTL_HOURS)).isoformat(), rules_version=RULES_VERSION,
@@ -59,10 +61,8 @@ def run(docs: Documents, settings: Settings, router: Router | None = None,
                   input_tokens=ex.input_tokens, output_tokens=ex.output_tokens, quotes_checked=ex.checked,
                   quotes_rejected=ex.rejected, rejected_facts=ex.rejected, truncated=ex.truncated,
                   fallback_path=ex.fallback_path, stage_ms=stage)
-    result = finish(csv_facts + ex.facts, usage, NOT_CHECKED + notes + (extra_not_checked or []) + skipped,
-                    settings, disabled)
-    result.usage.duration_ms = int((time.perf_counter() - started) * 1000)
-    return result
+    return finish(csv_facts + ex.facts, usage, NOT_CHECKED + notes + (extra_not_checked or []) + skipped,
+                  settings, disabled, started)
 
 
 def load_dir(path: Path) -> Documents:

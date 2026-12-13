@@ -12,7 +12,8 @@ from app.run.model import CATALOG, Fact, Source
 
 CAP_COLUMNS = ["holder", "holder_type", "security", "shares", "invested_eur", "as_of"]
 MODEL_COLUMNS = ["month", "mrr_eur", "revenue_eur", "cash_eur", "net_burn_eur", "headcount", "paying_customers"]
-SECURITIES = {"common", "preferred", "bsa air", "safe", "option", ""}
+SECURITIES = {"common", "preferred", "bsa air", "safe", "option", "bspce", ""}
+OPTION_SECURITIES = {"option", "bspce"}  # BSPCE: the French employee option scheme
 _MODEL_FACTS = {"mrr_eur": "mrr", "revenue_eur": "revenue", "cash_eur": "cash", "net_burn_eur": "net_burn",
                 "headcount": "headcount", "paying_customers": "paying_customers"}
 MAX_MODEL_ROWS = 120
@@ -140,7 +141,7 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
             continue
         if row["security"].lower() not in SECURITIES:
             errors.append({"file": file, "row": row_no, "column": "security",
-                           "problem": "Use common, preferred, BSA AIR, SAFE or option"})
+                           "problem": "Use common, preferred, BSA AIR, SAFE, option or BSPCE"})
         holders.append((row_no, row, shares, invested))
     if errors:
         raise schema_error(file, errors)
@@ -158,7 +159,7 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
         _fact(file, "sum", "fully_diluted_shares", total, as_of, f"{span} (sum)", f"Sum of shares: {total:,.0f}"),
         _fact(file, "sum", "founder_ownership", share_of(lambda r: r["holder_type"].lower() == "founder"),
               as_of, f"{span} (founder rows / total)", "Founder shares divided by fully diluted shares"),
-        _fact(file, "sum", "option_pool", share_of(lambda r: sec(r) == "option"), as_of,
+        _fact(file, "sum", "option_pool", share_of(lambda r: sec(r) in OPTION_SECURITIES), as_of,
               f"{span} (option rows / total)", "Option shares divided by fully diluted shares"),
     ]
     round_rows = [h for h in holders if sec(h[1]) == "preferred"]
@@ -242,8 +243,18 @@ def pdf_text(data: bytes) -> tuple[str, list[int]]:
     """A PDF deck as slides, plus the page numbers without a text layer (reported under Not checked)."""
     import pdfplumber  # lazy: only needed for PDF decks
 
-    with pdfplumber.open(io.BytesIO(data)) as pdf:
-        pages = [p.extract_text() or "" for p in pdf.pages]
+    def deck_error(problem: str) -> ProblemError:
+        return schema_error("deck", [{"file": "deck", "row": None, "column": None, "problem": problem}])
+
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            if len(pdf.pages) > MAX_SLIDES:
+                raise deck_error(f"More than {MAX_SLIDES} pages")
+            pages = [p.extract_text() or "" for p in pdf.pages]
+    except ProblemError:
+        raise
+    except Exception as e:  # pdfminer raises many exception types for damaged or encrypted files
+        raise deck_error("This PDF can't be read (damaged or password-protected). Export the deck as Markdown.") from e
     if not any(p.strip() for p in pages):
         raise schema_error("deck", [{"file": "deck", "row": None, "column": None,
                                      "problem": "This PDF has no text layer (scanned). Export it as Markdown."}])

@@ -1,6 +1,6 @@
 # Lighthouse Mobile Audit
 
-Measured locally against the Next.js production build (`next build` + `next start`) with Chrome headless mobile emulation on December 10, 2026.
+Measured locally against the Next.js production build (`next build` + `next start`) with Chrome headless mobile emulation on December 10, 2026, before the December 11 redesign. The redesigned screens and `/workspace` have not been re-measured.
 
 | Route | Performance | Accessibility | Best Practices | SEO | LCP | CLS | TBT |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -18,5 +18,5 @@ Measured locally against the Next.js production build (`next build` + `next star
 ## Notes
 
 - ScrollTrigger, SplitText, and Lenis are dynamically imported only on `/`. `/review` and `/report` load only GSAP core and Flip.
-- Fonts (`IBM Plex Sans` 400/500/600 and `IBM Plex Sans Condensed` 600/700) are self-hosted via `next/font`.
+- Fonts (`Plus Jakarta Sans`, `Instrument Serif` and `JetBrains Mono`) are self-hosted via `next/font`.
 - `/report` reads the `?exported=1` toast query parameter inside a `<Suspense>` boundary, which accounts for its client-rendered LCP while keeping CLS at 0 and Performance at 93.

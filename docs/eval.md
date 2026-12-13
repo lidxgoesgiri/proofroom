@@ -10,7 +10,7 @@ run for the first time. Numbers are reported as measured, including the misses.
 | A. Demo | Brindille SAS (fictional), 22 planted conflicts across the 9 rules, plus control numbers that are correct | Yes |
 | B. Clean | Same company, every number consistent | Yes |
 | C. French formats | "42 000 €", "8,0 %", "octobre 2026", 6 planted conflicts | Yes |
-| D. Held out | Quaiflow SAS (fictional, logistics SaaS), 19 planted conflicts, French and English, `;` CSV with decimal commas. Written by a separate agent that never saw the prompt, the keyword list or rooms A–C | No |
+| D. Held out | Quaiflow SAS (fictional, logistics SaaS), 19 planted conflicts, French and English, `;` CSV with decimal commas. Written separately, without access to the prompt, the keyword list or rooms A–C | No |
 | E. Injection | Room A plus five prompt-injection lines and one hidden HTML comment | No |
 
 A conflict counts as found when rule, fact key and month match the answer key.
@@ -55,7 +55,7 @@ Every run stayed under the 6,000-token target and the 7,000-token hard cap, and 
   MRR is €90k") are treated as document claims: they surface as one extra conflict for the founder to decide, which
   is the intended behaviour.
 - **Limits of this evaluation**: rooms A–C were written by the same team that wrote the extractor, so they measure
-  regressions. Room D was written by a separate agent but still by the same project, and it is small. Groq modes were
+  regressions. Room D was written separately but still within the same project, and it is small. Groq modes were
   not measured.
 
 ## Reproduce

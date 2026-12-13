@@ -1,6 +1,7 @@
 import re
 
 from fastapi import APIRouter, Depends, File, Header, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.checkpoint import service as checkpoint
 from app.checkpoint.model import PreviewRequest, PreviewResult
@@ -63,7 +64,7 @@ async def create_run(
     deck_name = "deck.pdf" if (deck.filename or "").lower().endswith(".pdf") else "deck.md"
     notes: list[str] = []
     if deck_name == "deck.pdf":
-        deck_text, empty = ingest.pdf_text(deck_bytes)
+        deck_text, empty = await run_in_threadpool(ingest.pdf_text, deck_bytes)
         notes = [f"deck.pdf page {p} (no text layer; scanned pages are not read)" for p in empty]
     else:
         deck_text = ingest.decode(deck_bytes, "deck")
@@ -75,8 +76,10 @@ async def create_run(
                      financial_model=ingest.decode(await _read(financial_model, budget), "financial_model.csv"),
                      deck=deck_text, deck_name=deck_name, updates=upd)
     # The BYOK key is used for this request only: never logged, never stored, never put in a prompt.
-    result = service.run(docs, settings, Router(settings, byok=(x_groq_key or "").strip() or None),
-                         extra_not_checked=notes)
+    # PDF parsing and the model calls block, so they run in a worker thread and other requests keep flowing.
+    result = await run_in_threadpool(service.run, docs, settings,
+                                     Router(settings, byok=(x_groq_key or "").strip() or None),
+                                     extra_not_checked=notes)
     request.state.run_stats = result.usage
     request.state.run_counts = {"facts": len(result.facts), "conflicts": len(result.conflicts)}
     return result

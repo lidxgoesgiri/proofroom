@@ -24,3 +24,6 @@ docs/BACKLOG.md
 docs/submission/pilot/answer-key.md
 docs/submission/pilot/results.csv
 *.local.md
+
+# Local tool settings
+.claude/
