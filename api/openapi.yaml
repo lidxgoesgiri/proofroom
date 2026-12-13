@@ -43,6 +43,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+        '500':
+          description: Unexpected error; includes request_id
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/demo:
     get:
       tags:
@@ -58,6 +64,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DemoResponse'
+        '500':
+          description: Unexpected error; includes request_id
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/runs:
     post:
       tags:

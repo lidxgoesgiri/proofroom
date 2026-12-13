@@ -34,7 +34,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --frozen
-      - run: uv run pip-audit -r requirements.txt
+      # Audit the exact locked versions (uv.lock), not the loose ranges in requirements.txt.
+      - run: uv export --frozen --no-dev --no-emit-project -o locked-requirements.txt
+      - run: uv run pip-audit -r locked-requirements.txt --disable-pip
       - run: uv run bandit -c pyproject.toml -r app cmd
 
   contract:
@@ -49,8 +51,9 @@ jobs:
           node-version: "24"
       - run: npm ci
       - run: npm run lint
-      # The Postman collection is generated from the contract; fail if the contract cannot be converted.
+      # The Postman collection is generated from the contract; fail if it cannot be converted or is stale.
       - run: npm run postman
+      - run: git diff --exit-code -- postman/
 
   eval:
     runs-on: ubuntu-latest
@@ -85,3 +88,5 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

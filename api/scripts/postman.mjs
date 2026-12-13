@@ -21,8 +21,27 @@ converter.convert(
     collection.variable = [{ key: "baseUrl", value: "http://localhost:8000", type: "string" }];
     const out = new URL("../postman/", import.meta.url);
     mkdirSync(out, { recursive: true });
-    // Drop random ids so regenerating gives identical output and CI can diff it.
-    const stable = JSON.stringify(collection, (k, v) => (k === "id" || k === "_postman_id" ? undefined : v), 2);
+    // Drop random ids, and collapse the random number of faked map keys (key_0, key_1, ...) to one, so
+    // regenerating gives identical output and CI can diff it.
+    const oneKey = (v) => {
+      if (Array.isArray(v)) return v.map(oneKey);
+      if (!v || typeof v !== "object") return v;
+      const keys = Object.keys(v);
+      if (keys.length > 0 && keys.every((k) => /^key_\d+$/.test(k))) return { key_0: oneKey(v[keys[0]]) };
+      return Object.fromEntries(keys.map((k) => [k, oneKey(v[k])]));
+    };
+    const body = (text) => {
+      try {
+        return JSON.stringify(oneKey(JSON.parse(text)), null, 2);
+      } catch {
+        return text; // not JSON (form data, empty body)
+      }
+    };
+    const stable = JSON.stringify(
+      collection,
+      (k, v) => (k === "id" || k === "_postman_id" ? undefined : (k === "raw" || k === "body") && typeof v === "string" ? body(v) : v),
+      2,
+    );
     writeFileSync(new URL("Proofroom.postman_collection.json", out), stable + "\n");
     console.log("wrote postman/Proofroom.postman_collection.json");
   },
