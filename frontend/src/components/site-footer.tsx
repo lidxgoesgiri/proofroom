@@ -7,8 +7,31 @@ import { loadLandingGsap } from "@/lib/motion/gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 import { ProofroomLogo } from "@/components/proofroom-logo";
 
+const REPO_URL = "https://github.com/lidxgoesgiri/proofroom";
+
+const FOOTER_COLUMNS = [
+  {
+    title: "Product",
+    links: [
+      { href: "/", label: "Overview" },
+      { href: "/workspace", label: "Upload" },
+      { href: "/review", label: "Review" },
+      { href: "/report", label: "Report" },
+    ],
+  },
+  {
+    title: "Resources",
+    links: [
+      { href: REPO_URL, label: "Source code" },
+      { href: `${REPO_URL}/blob/main/api/openapi.yaml`, label: "API contract" },
+      { href: `${REPO_URL}/blob/main/docs/eval.md`, label: "Evaluation" },
+      { href: `${REPO_URL}/blob/main/docs/submission/responsible-ai.md`, label: "Responsible AI" },
+    ],
+  },
+];
+
 /**
- * Editorial SaaS footer featuring a single-row utility bar and a monumental
+ * Editorial SaaS footer featuring brand and link columns, a legal line, and a monumental
  * edge-to-edge etched `Proofroom` wordmark that fades cleanly into the canvas
  * and illuminates subtly under pointer hover.
  * Dark/Light theme toggle lives exclusively in SiteNavbar.
@@ -117,40 +140,78 @@ export function SiteFooter() {
       className="no-print mt-auto overflow-hidden border-t border-rule bg-sheet pt-8 pb-3 sm:pt-10"
     >
       <div className="workpaper-container">
-        {/* Clean Single-Row Top Utility Bar */}
-        <div
-          ref={topBarRef}
-          className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between will-change-transform"
-        >
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 text-[13px] font-medium text-graphite">
-              <ProofroomLogo size="sm" />
-              <span>Copyright © 2026 Proofroom</span>
+        {/* Brand, link columns and legal line */}
+        <div ref={topBarRef} className="will-change-transform">
+          <div className="flex flex-col gap-10 md:flex-row md:justify-between">
+            <div className="max-w-[34ch] space-y-3">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 text-[15px] font-semibold text-ink no-underline"
+              >
+                <ProofroomLogo size="sm" />
+                Proofroom
+              </Link>
+              <p className="text-[13px] leading-relaxed text-graphite">
+                Finds the numbers that disagree across your data room, before an investor does.
+              </p>
             </div>
-            <p className="text-[12px] text-muted">
-              Stateless numeric tie-out · Not a legal, tax, or accounting audit
-            </p>
+
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-16 gap-y-8">
+              {FOOTER_COLUMNS.map((column) => (
+                <div key={column.title} className="space-y-3">
+                  <h2 className="text-[13px] font-medium text-ink">{column.title}</h2>
+                  <ul className="space-y-2.5 text-[13px]">
+                    {column.links.map((link) => (
+                      <li key={link.label}>
+                        {link.href.startsWith("/") ? (
+                          <Link
+                            href={link.href}
+                            className="text-graphite no-underline transition-colors hover:text-ink"
+                          >
+                            {link.label}
+                          </Link>
+                        ) : (
+                          <a
+                            href={link.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-graphite no-underline transition-colors hover:text-ink"
+                          >
+                            {link.label}
+                            <span className="sr-only"> (opens in a new tab)</span>
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
           </div>
 
-          <nav
-            aria-label="Footer"
-            className="flex items-center gap-0.5 self-start rounded-[10px] border border-rule bg-paper p-1 text-[12.5px] text-graphite md:self-auto"
-          >
-            {[
-              { href: "/", label: "Overview" },
-              { href: "/workspace", label: "Workspace" },
-              { href: "/review", label: "Review" },
-              { href: "/report", label: "Report" },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="pr-hover-surface rounded-[7px] px-2.5 py-1 hover:text-ink no-underline transition-colors"
+          <div className="mt-10 flex flex-col gap-2 border-t border-rule pt-5 text-[12px] text-muted md:flex-row md:items-center md:justify-between">
+            <p className="flex flex-wrap gap-x-4 gap-y-1">
+              <span>© 2026 Proofroom</span>
+              <a
+                href={`${REPO_URL}/blob/main/LICENSE`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-muted no-underline transition-colors hover:text-ink"
               >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+                MIT license<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              <a
+                href="https://ai-agents-founders-hetic-26.devpost.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="text-muted no-underline transition-colors hover:text-ink"
+              >
+                Built for the AI Agents for Founders Challenge 2026
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </p>
+            <p>Not a legal, tax or accounting audit.</p>
+          </div>
         </div>
 
         {/* Monumental Edge-to-Edge Etched Wordmark */}
