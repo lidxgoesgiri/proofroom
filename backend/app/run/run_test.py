@@ -181,3 +181,33 @@ def test_production_refuses_the_public_dev_secret(monkeypatch):
         create_app()
     monkeypatch.setenv("HMAC_SECRET", "x" * 32)
     assert create_app()
+
+
+# Audit fixes (P0)
+def test_damaged_pdf_deck_is_a_400_not_a_500():
+    files = [f for f in upload_files() if f[0] != "deck"] + [("deck", ("deck.pdf", b"%PDF-1.7 not a real pdf"))]
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 400 and r.json()["type"] == "/problems/file-schema-invalid"
+    assert "can't be read" in json.dumps(r.json())
+
+
+def test_signature_covers_not_checked_and_usage():
+    run = c.post("/api/v1/runs", files=upload_files()).json()
+    decisions = decide_all(run)
+    assert c.post("/api/v1/exports", json={"run": run, "decisions": decisions}).status_code == 200
+    for forged in ({**run, "not_checked": []}, {**run, "usage": {**run["usage"], "model": "forged"}}):
+        r = c.post("/api/v1/exports", json={"run": forged, "decisions": decisions})
+        assert r.status_code == 400 and r.json()["type"] == "/problems/signature-invalid"
+
+
+def test_bspce_rows_count_in_the_option_pool():
+    csv_text = ("holder,holder_type,security,shares,invested_eur,as_of\n"
+                "Ana,founder,common,800,0,2026-11-30\nPool,employee,BSPCE,200,0,2026-11-30\n")
+    facts = {f.fact: f.value for f in parse_cap_table(csv_text)}
+    assert facts["option_pool"] == pytest.approx(20.0)
+
+
+def test_readiness_report_prints_run_statistics():
+    run = c.get("/api/v1/demo").json()["recorded_run"]
+    md = c.post("/api/v1/exports", json={"run": run, "decisions": decide_all(run)}).json()["readiness_report_md"]
+    assert "(input " in md and "Fallback path:" in md and "Recorded run from" in md

@@ -70,7 +70,7 @@ delimiter (sniffed), decimal commas in `;` files, thousands spaces, and months l
 | Verify | `extract/quotes.py` | Four checks for LLM and regex candidates alike: the quote is in its line (after NFKC, French spaces, Markdown, quotes and case are normalized on both sides), `value_text` is one of the numbers in the quote, the unit fits the fact, and the quote or slide title names the fact. Failures are counted in `usage.rejected_facts` and never shown. |
 | Normalize | `normalize/` | €, k/M/Mio, French formats, per-year vs per-month, English and French months. |
 | Code checks | `reconcile/` | Nine deterministic rules (below). |
-| Sign | `platform/signing.py` | HMAC-SHA256 over the canonical JSON of `run_id`, `created_at`, `expires_at`, `rules_version`, `extractor_version`, `facts`, `conflicts`; valid 24 hours. |
+| Sign | `platform/signing.py` | HMAC-SHA256 over the canonical JSON of `run_id`, `created_at`, `expires_at`, `rules_version`, `extractor_version`, `facts`, `conflicts`, `not_checked`, `usage`; valid 24 hours. |
 
 | Rule | Check | Tolerance | Severity |
 | --- | --- | --- | --- |
@@ -113,5 +113,5 @@ uv run --env-file .env python cmd/eval.py --mode llm --runs 3 --record
 uv run python cmd/eval.py --disable ARR_VS_MRR          # control: must FAIL
 ```
 
-Rooms A (demo), B (clean), C (French formats), D (held out: written by a separate agent that never saw the prompt
-or keyword list) and E (A plus prompt-injection lines). Results: [`../docs/eval.md`](../docs/eval.md).
+Rooms A (demo), B (clean), C (French formats), D (held out: written separately, without access to the prompt
+or the keyword list) and E (A plus prompt-injection lines). Results: [`../docs/eval.md`](../docs/eval.md).

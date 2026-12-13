@@ -223,8 +223,14 @@ def readiness_md(run: RunResult, conflicts: list[Conflict], decisions: dict[str,
     lines += ["", "## Not checked", ""] + [f"- {n}" for n in run.not_checked]
     lines += ["", "## Run statistics", "",
               f"- Extraction mode: {u.mode}" + (f" ({u.model})" if u.model else ""),
-              f"- LLM calls: {u.llm_calls} · tokens: {u.tokens}",
-              f"- Quotes checked: {u.quotes_checked} · rejected: {u.quotes_rejected}", "",
+              f"- LLM calls: {u.llm_calls} · tokens: {u.tokens} (input {u.input_tokens}, output {u.output_tokens})",
+              f"- Quotes checked: {u.quotes_checked} · rejected: {u.quotes_rejected}",
+              f"- Fallback path: {' > '.join(u.fallback_path) or 'none'}"]
+    if u.recorded_at:
+        lines.append(f"- Recorded run from {u.recorded_at}")
+    if u.truncated:
+        lines.append("- Some lines were over the per-call token budget and are listed under Not checked")
+    lines += ["",
               f"_{DISCLAIMER}_", ""]
     return "\n".join(lines)
 
