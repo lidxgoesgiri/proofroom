@@ -1,6 +1,6 @@
 extends:
   - spectral:oas
-  - https://unpkg.com/@stoplight/spectral-owasp-ruleset@2/dist/ruleset.mjs
+  - "@stoplight/spectral-owasp-ruleset"
 overrides:
   - files: ["openapi.yaml"]
     rules:
@@ -11,7 +11,6 @@ overrides:
       owasp:api4:2023-rate-limit: off
       owasp:api4:2023-rate-limit-responses-429: off
       owasp:api8:2023-define-error-responses-401: off
-      owasp:api8:2023-define-error-responses-500: off
       owasp:api8:2023-define-error-validation: off
       owasp:api3:2023-no-additionalProperties: off
       owasp:api3:2023-constrained-additionalProperties: off
