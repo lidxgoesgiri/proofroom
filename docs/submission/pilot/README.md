@@ -8,8 +8,8 @@ Measures how long a founder needs to tie out a data room by hand and with Proofr
 | [`tester-brief.md`](tester-brief.md) | Testers | Read at the start: task, rules, consent |
 | [`manual-answer-sheet.md`](manual-answer-sheet.md) | Testers | Filled in during the manual condition |
 | [`room-1/`](room-1/), [`room-2/`](room-2/) | Testers | The two data rooms. Zip each folder and send it when its condition starts |
-| [`answer-key.md`](answer-key.md) | Facilitator only | Planted contradictions per room, for scoring |
-| [`results.csv`](results.csv) | Facilitator | One row per tester and condition |
+| `answer-key.md` | Facilitator only | Planted contradictions per room, for scoring. Kept locally, not in the repository |
+| `results.csv` | Facilitator | One row per tester and condition. Kept locally, not in the repository |
 
 ## Design
 

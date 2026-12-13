@@ -122,7 +122,7 @@ npm run test:e2e              # Playwright desktop + mobile + reduced-motion che
 ```text
 api/        OpenAPI 3.1 contract and lint config (source of truth)
 backend/    FastAPI app, demo data, eval data rooms, tests
-docs/       Backlog, Lighthouse audit, and Devpost submission sections
+docs/       Evaluation report, Lighthouse audit, and Devpost submission sections
 frontend/   Next.js App Router UI, GSAP ScrollTrigger/Flip/SplitText, Lenis, tests
 ```
 

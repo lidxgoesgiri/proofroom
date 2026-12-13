@@ -42,7 +42,7 @@ Every run stayed under the 6,000-token target and the 7,000-token hard cap, and 
 - **D misses one conflict in every model run**: a SAME_FACT_DIFF on MRR for 2026-08. The regex-only run misses that
   one and a SAME_FACT_DIFF on cash for 2026-09. The misses were not investigated line by line, so that D stays usable
   as a held-out room; a new held-out room is needed before tuning against them.
-- **Part of the reading is done by regex, not the model.** The PRD caps each call at 1,000 output tokens. The reply
+- **Part of the reading is done by regex, not the model.** Each call is capped at 1,000 output tokens. The reply
   for the update lines hits that cap, so the router keeps the complete items and the regex extractor reads the lines
   the model never reached (`regex:unread-lines` in `usage.fallback_path`). Those facts pass the same four
   verification checks. Raising the cap or asking for shorter quotes would move them back to the model; both cost
