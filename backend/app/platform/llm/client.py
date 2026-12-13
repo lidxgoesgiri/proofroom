@@ -52,7 +52,10 @@ def chat(base_url: str, api_key: str, model: str, messages: list[dict], max_toke
         raise LLMUnavailable(type(e).__name__) from e
     if r.status_code != 200:
         raise LLMUnavailable(str(r.status_code), r.status_code, _seconds(r.headers.get("retry-after")))
-    data = r.json()
+    try:
+        data = r.json()
+    except ValueError as e:
+        raise LLMUnavailable("invalid json") from e
     try:
         content = data["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError) as e:

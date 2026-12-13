@@ -28,6 +28,10 @@ def log_line(request: Request, status: int, duration_ms: int) -> dict:
     return line
 
 
+_SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"),
+                     ("Referrer-Policy", "no-referrer"), ("Cache-Control", "no-store"))
+
+
 def install(app: FastAPI, settings: Settings) -> None:
     app.add_middleware(
         CORSMiddleware,
@@ -45,5 +49,7 @@ def install(app: FastAPI, settings: Settings) -> None:
         started = time.perf_counter()
         response = await call_next(request)
         response.headers["X-Request-Id"] = rid
+        for name, value in _SECURITY_HEADERS:
+            response.headers.setdefault(name, value)
         log.info(json.dumps(log_line(request, response.status_code, int((time.perf_counter() - started) * 1000))))
         return response

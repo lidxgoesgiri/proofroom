@@ -46,7 +46,7 @@ def first_month(text: str) -> str | None:
 def to_month(value: str | None) -> str | None:
     if not value:
         return None
-    m = re.match(r"^(20\d\d)-(\d\d)", value.strip())
+    m = re.match(r"^(20\d\d)-(0[1-9]|1[0-2])\b", value.strip())
     return f"{m.group(1)}-{m.group(2)}" if m else first_month(value)
 
 

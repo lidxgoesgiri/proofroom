@@ -1,6 +1,6 @@
 import pytest
 
-from app.normalize.money import find_tokens, parse_number, parse_value_text
+from app.normalize.money import find_tokens, parse_number
 from app.normalize.period import find_months, prev_month, to_month
 
 
@@ -46,8 +46,7 @@ def test_period_hint():
 
 
 def test_percent_forms_equal():
-    assert parse_value_text("18%", "percent") == parse_value_text("18 %", "percent") == 18
-    assert parse_value_text("0.18", "percent") == pytest.approx(18)
+    assert [t.value for t in find_tokens("18%")] == [t.value for t in find_tokens("18 %")] == [18]
 
 
 def test_parse_number_ambiguity():

@@ -72,14 +72,3 @@ def find_tokens(text: str) -> list[Token]:
             foreign=pre not in ("", "€", "EUR") or post in _FOREIGN_POST,
         ))
     return out
-
-
-def parse_value_text(value_text: str, kind: str) -> float | None:
-    """Normalize a value string copied from a document (used for LLM output)."""
-    toks = find_tokens(value_text)
-    if not toks:
-        return None
-    t = toks[0]
-    if kind == "percent" and not t.percent and t.value <= 1:
-        return round(t.value * 100, 6)  # "0.18" means 18%
-    return t.value

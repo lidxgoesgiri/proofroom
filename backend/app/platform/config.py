@@ -6,8 +6,6 @@ RULES_VERSION = "1.0.0"  # semver; bump when a rule or tolerance changes (old ru
 EXTRACTOR_VERSION = "2.1.0"
 RUN_TTL_HOURS = 24
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # stays under Vercel's 4.5 MB body limit
-MAX_LLM_CALLS = 2
-MAX_LLM_TOKENS = 8000
 
 GROQ_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
 # Free variants (":free"): no credits needed; 20 requests/minute, 50/day per account.

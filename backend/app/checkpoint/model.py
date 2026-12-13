@@ -18,7 +18,7 @@ class Decision(BaseModel):
     conflict_id: str
     type: DecisionType
     chosen_fact: str | None = None
-    value: float | None = None
+    value: float | None = Field(default=None, allow_inf_nan=False)
     definitions: dict[str, str] | None = None  # fact id -> what that number measures
     evidence: Evidence | None = None
     reason: str | None = Field(default=None, max_length=2000)

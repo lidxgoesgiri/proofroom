@@ -45,7 +45,7 @@ def derived_facts(facts: list[Fact], key: str, month: str | None, value: float) 
     elif key in ("cash", "net_burn"):
         cash = value if key == "cash" else _model(ix, "cash", month)
         burn = value if key == "net_burn" else _model(ix, "net_burn", month)
-        if cash and burn:
+        if cash and burn and burn > 0:
             add("runway_months", month, cash / burn, f"{fmt(cash, 'EUR')} ÷ {fmt(burn, 'EUR')}")
     elif key == "paying_customers" and value > 0:
         mrr = _model(ix, "mrr", month)

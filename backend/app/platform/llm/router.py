@@ -72,7 +72,7 @@ class Router:
         s = self.settings
         if s.llm_provider == "ollama":
             return [Step(f"{s.ollama_url}/v1", "", s.ollama_model, f"ollama/{s.ollama_model}")]
-        out = [Step(GROQ_URL, self.byok, GROQ_MODELS[0], "byok/" + GROQ_MODELS[0].split("/")[-1])] if self.byok else []
+        out = [Step(GROQ_URL, self.byok, m, "byok/" + m.split("/")[-1]) for m in GROQ_MODELS] if self.byok else []
         if s.llm_provider == "openrouter" and s.openrouter_api_key:
             out += [Step(OPENROUTER_URL, s.openrouter_api_key, m, m.split("/")[-1]) for m in OPENROUTER_MODELS]
         elif s.llm_provider == "groq" and s.groq_api_key:
@@ -92,7 +92,7 @@ class Router:
     def _note_quota(self, step: Step, out: Completion) -> None:
         remaining = _float(out.headers.get("x-ratelimit-remaining-tokens"))
         reset = _duration(out.headers.get("x-ratelimit-reset-tokens"))
-        if remaining is not None and remaining < CALL_TOKENS and reset:
+        if remaining is not None and remaining < CALL_TOKENS and reset and not step.label.startswith("byok/"):
             _LIMITED[step.label] = time.time() + reset
 
     def complete(self, messages: list[dict], max_tokens: int, response_format: dict, parse: Callable[[str], Any],
@@ -116,7 +116,8 @@ class Router:
                             self.path.append(f"{step.label}:429-wait")
                             self.sleep(wait)
                             continue
-                        _LIMITED[step.label] = time.time() + (wait or 60)
+                        if not step.label.startswith("byok/"):  # one user's key never blocks another user's
+                            _LIMITED[step.label] = time.time() + (wait or 60)
                         self.path.append(f"{step.label}:429")
                     elif e.status == 400 and attempt == 1:
                         self.path.append(f"{step.label}:400-retry")
