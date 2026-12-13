@@ -50,7 +50,8 @@ async def create_run(
     x_groq_key: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
 ) -> RunResult:
-    if int(request.headers.get("content-length") or 0) > MAX_UPLOAD_BYTES:
+    length = request.headers.get("content-length") or "0"
+    if length.isdigit() and int(length) > MAX_UPLOAD_BYTES:  # reads below are budgeted anyway
         raise _too_large()
     for field, f in (("cap_table", cap_table), ("financial_model", financial_model), ("deck", deck)):
         _check_type(field, f)
@@ -70,7 +71,11 @@ async def create_run(
         deck_text = ingest.decode(deck_bytes, "deck")
     upd: dict[str, str] = {}
     for u in updates:
-        name = _UPDATE_NAME.sub("-", (u.filename or "update.md").rsplit("/", 1)[-1])[:60] or "update.md"
+        raw = (u.filename or "update.md").replace("\\", "/").rsplit("/", 1)[-1]
+        name = _UPDATE_NAME.sub("-", raw)[:60] or "update.md"
+        if name in upd:
+            raise ingest.schema_error("updates", [{"file": name, "row": None, "column": None,
+                                                   "problem": "Two investor updates have the same file name"}])
         upd[name] = ingest.decode(await _read(u, budget), name)
     docs = Documents(cap_table=ingest.decode(await _read(cap_table, budget), "cap_table.csv"),
                      financial_model=ingest.decode(await _read(financial_model, budget), "financial_model.csv"),

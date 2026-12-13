@@ -75,8 +75,10 @@ def gate(conflicts: list[Conflict], decisions: list[Decision]) -> dict[str, Deci
     missing = [cid for cid, d in latest.items() if cid not in bad and not has_evidence(d)]
     if undecided or missing or invalid:
         left = len(set(undecided) | set(missing))
-        raise ProblemError(422, "checkpoint-incomplete", "Checkpoint incomplete",
-                           f"Decide all critical conflicts and add evidence before export ({left} left).",
+        detail = (f"Decide all critical conflicts and add evidence before export ({left} left)." if left else
+                  "Some warning decisions are incomplete, for example a deferral without a reason. "
+                  "Fix them, then export.")
+        raise ProblemError(422, "checkpoint-incomplete", "Checkpoint incomplete", detail,
                            undecided_critical=undecided, missing_evidence=missing, invalid_decisions=invalid)
     return latest
 

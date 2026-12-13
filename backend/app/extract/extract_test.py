@@ -164,12 +164,16 @@ def test_short_retry_after_waits_and_long_one_moves_on():
     assert ex.fallback_path == ["gpt-oss-20b:429-wait", "gpt-oss-20b:ok", "gpt-oss-20b:429", "qwen3.8-27b:ok"]
 
 
-def test_byok_goes_first_and_server_key_is_next():
-    fake = FakeTransport(LLMUnavailable("429", 429, 60), {"facts": [GOOD]}, {"facts": []})
-    router = Router(Settings(llm_provider="groq", groq_api_key="server"), byok="user", transport=fake,
-                    sleep=lambda s: None)
-    service.extract(*lines(), router)
-    assert [(c["key"], c["model"]) for c in fake.calls[:2]] == [("user", GROQ_MODELS[0]), ("server", GROQ_MODELS[0])]
+def test_byok_tries_both_groq_models_then_the_server_key_and_never_blocks_other_users():
+    server = Settings(llm_provider="groq", groq_api_key="server")
+    limited = LLMUnavailable("429", 429, 60)
+    fake = FakeTransport(limited, limited, {"facts": [GOOD]}, {"facts": []})
+    service.extract(*lines(), Router(server, byok="user", transport=fake, sleep=lambda s: None))
+    assert [(c["key"], c["model"]) for c in fake.calls[:3]] == [
+        ("user", GROQ_MODELS[0]), ("user", GROQ_MODELS[1]), ("server", GROQ_MODELS[0])]
+    other = FakeTransport({"facts": [GOOD]}, {"facts": []})
+    service.extract(*lines(), Router(server, byok="someone-else", transport=other, sleep=lambda s: None))
+    assert (other.calls[0]["key"], other.calls[0]["model"]) == ("someone-else", GROQ_MODELS[0])
 
 
 def test_all_models_down_falls_back_to_regex():

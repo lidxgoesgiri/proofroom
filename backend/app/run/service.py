@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from app.extract import service as extract
+from app.normalize.money import find_tokens
 from app.platform.config import EXTRACTOR_VERSION, RULES_VERSION, RUN_TTL_HOURS, Settings
 from app.platform.llm.router import Router
 from app.platform.signing import sign
@@ -51,6 +52,8 @@ def run(docs: Documents, settings: Settings, router: Router | None = None,
     started = time.perf_counter()
     csv_facts = ingest.parse_financial_model(docs.financial_model) + ingest.parse_cap_table(docs.cap_table)
     deck, upd, notes = lines(docs)
+    foreign = [x for x in deck + upd if any(t.foreign for t in find_tokens(x.text))]
+    notes += [f"{x.doc} {x.location} (amounts in $, £, USD, GBP or CHF are not read)" for x in foreign[:10]]
     t_extract = time.perf_counter()
     ex = extract.extract(deck, upd, router or Router(settings))
     stage = {"ingest": int((t_extract - started) * 1000), "extract": int((time.perf_counter() - t_extract) * 1000)}

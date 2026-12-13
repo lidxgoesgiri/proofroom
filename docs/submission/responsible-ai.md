@@ -33,7 +33,7 @@
 - Scanned PDFs are rejected (no OCR). XLSX must be exported to CSV.
 - Recall on the held-out room D was 94.7% with the model and 89.5% with regex alone for extractor 2.0.0
   ([eval](../eval.md)). Extractor 2.1.0 fixes the two causes and reaches 100% on D, but those fixes were made
-  against D, so D no longer measures generalization. Amounts in $, £, USD, GBP or CHF are not read. With the
+  against D, so D no longer measures generalization. Amounts in $, £, USD, GBP or CHF are not read; their lines are listed under *Not checked*. With the
   1,000-token output cap per call, about a third of deck and update facts in the demo are read by the regex fallback
   rather than the model.
 - Only the three latest investor updates are read; older ones are listed under *Not checked*.

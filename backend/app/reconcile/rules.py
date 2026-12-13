@@ -1,5 +1,6 @@
 """Code checks: deterministic matching rules. No rule ever says which value is right."""
 
+import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 
@@ -58,10 +59,15 @@ def derived(anchor: Fact, value: float, formula: str) -> Option:
                   quote=anchor.source.quote, value=round(value, 6), derived=True, formula=formula)
 
 
+def natural(text: str) -> list[tuple[int, int, str]]:
+    """Sort key that reads numbers as numbers: "s3" before "s10"."""
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.split(r"(\d+)", text)]
+
+
 def _unique(facts: Iterable[Fact]) -> list[Fact]:
     """One option per (document, value): the same number twice in one deck is one claim."""
     out, seen = [], set()
-    for f in sorted(facts, key=lambda f: (_doc_order(f.source.doc), f.id)):
+    for f in sorted(facts, key=lambda f: (_doc_order(f.source.doc), natural(f.id))):
         key = (f.source.doc, round(f.value, 4))
         if key not in seen:
             seen.add(key)

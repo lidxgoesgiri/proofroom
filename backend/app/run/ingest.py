@@ -103,7 +103,12 @@ def _number(raw: str, decimal_comma: bool, file: str, row: int, column: str, err
 
 
 def _col(header: list[str], column: str) -> str:
-    return chr(ord("A") + header.index(column))
+    """Spreadsheet column letters: A..Z, then AA, AB, ..."""
+    n, out = header.index(column) + 1, ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        out = chr(ord("A") + r) + out
+    return out
 
 
 def _fact(doc: str, anchor: str, key: str, value: float, as_of: str | None, location: str, quote: str) -> Fact:
@@ -115,15 +120,23 @@ def parse_financial_model(text: str, file: str = "financial_model.csv") -> list[
     rows, header, delim = _rows(text, file, MODEL_COLUMNS, MAX_MODEL_ROWS)
     errors: list[dict] = []
     facts: list[Fact] = []
+    seen: dict[str, int] = {}
     for row_no, row in rows:
         month = to_month(row["month"])
         if not month:
             errors.append({"file": file, "row": row_no, "column": "month",
                            "problem": "Use a month like 2026-11, 11/2026 or novembre 2026"})
             continue
+        if month in seen:
+            errors.append({"file": file, "row": row_no, "column": "month",
+                           "problem": f"{month} already appears on row {seen[month]}"})
+            continue
+        seen[month] = row_no
         for column, key in _MODEL_FACTS.items():
             value = _number(row.get(column, ""), delim == ";", file, row_no, column, errors)
-            if value is not None:
+            if value is not None and value < 0 and column != "net_burn_eur":
+                errors.append({"file": file, "row": row_no, "column": column, "problem": "Use 0 or more"})
+            elif value is not None:
                 ref = f"{file}!{_col(header, column)}{row_no}"
                 facts.append(_fact(file, month, key, value, month, f"{ref} ({month})", row[column]))
     if errors:
@@ -146,7 +159,13 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
         if row["as_of"] and not month:
             errors.append({"file": file, "row": row_no, "column": "as_of", "problem": "Use a date like 2026-11-30"})
         as_of = max(filter(None, [as_of, month]), default=None)
+        for column, number in (("shares", shares), ("invested_eur", invested)):
+            if number < 0:
+                errors.append({"file": file, "row": row_no, "column": column, "problem": "Use 0 or more"})
         if row["holder_type"].lower() == "total" or row["holder"].lower() == "total":
+            if declared:
+                errors.append({"file": file, "row": row_no, "column": "holder",
+                               "problem": f"A second total row (the first is row {declared[0]})"})
             declared = (row_no, shares, row["shares"])
             continue
         if row["security"].lower() not in SECURITIES:
@@ -172,7 +191,9 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
         _fact(file, "sum", "option_pool", share_of(lambda r: sec(r) in OPTION_SECURITIES), as_of,
               f"{span} (option rows / total)", "Option shares divided by fully diluted shares"),
     ]
-    round_rows = [h for h in holders if sec(h[1]) == "preferred"]
+    preferred = [h for h in holders if sec(h[1]) == "preferred"]
+    latest = max((to_month(h[1]["as_of"]) or "" for h in preferred), default="")
+    round_rows = [h for h in preferred if (to_month(h[1]["as_of"]) or "") == latest]  # earlier rounds are older
     if round_rows:
         raised = sum(h[3] for h in round_rows)
         new_shares = sum(h[2] for h in round_rows)

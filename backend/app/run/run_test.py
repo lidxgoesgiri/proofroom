@@ -6,6 +6,7 @@ import pytest
 
 from app.platform.apperr import ProblemError
 from app.platform.config import MAX_UPLOAD_BYTES, RULES_VERSION
+from app.platform.llm.client import LLMUnavailable as LLMUnavailableError
 from app.platform.signing import sign
 from app.run.ingest import parse_cap_table, parse_financial_model
 from app.testkit.app import client
@@ -220,6 +221,7 @@ def test_the_same_wrong_figure_on_two_slides_gives_two_fixes():
     docs = docs.model_copy(update={"deck": docs.deck + "\n## Slide 10 — Recap\n€380k ARR\n"})
     run = c.post("/api/v1/runs", files=upload_files(docs)).json()
     arr = next(x for x in run["conflicts"] if x["rule"] == "ARR_VS_MRR")
+    assert [o["location"] for o in arr["options"] if o["doc"] == "deck.md"] == ["Slide 3"], "numbers sort as numbers"
     other = next(o for o in arr["options"] if o["doc"] != "deck.md" and not o["derived"])
     decisions = [d for d in decide_all(run) if d["conflict_id"] != arr["id"]] + [{
         "conflict_id": arr["id"], "type": "choose_value", "chosen_fact": other["fact_id"], "value": other["value"],
@@ -227,3 +229,133 @@ def test_the_same_wrong_figure_on_two_slides_gives_two_fixes():
     fixes = c.post("/api/v1/exports", json={"run": run, "decisions": decisions}).json()["fix_list"]
     deck_arr = {f["location"] for f in fixes if f["doc"] == "deck.md" and f["fact"] == "arr"}
     assert {"Slide 3", "Slide 10"} <= deck_arr
+
+
+# Implementation plan: validation and hardening
+def _model_csv(*rows: str) -> str:
+    return MODEL_HEADER + "".join(r + "\n" for r in rows)
+
+
+@pytest.mark.parametrize("rows, problem", [
+    (["2026-13,1,1,1,1,1,1"], "Use a month"),
+    (["2026-10,1,1,1,1,1,1", "2026-10,2,2,2,2,2,2"], "already appears on row 2"),
+    (["2026-10,-5,1,1,1,1,1"], "Use 0 or more"),
+])
+def test_financial_model_rejects_bad_months_duplicates_and_negative_amounts(rows, problem):
+    with pytest.raises(ProblemError) as err:
+        parse_financial_model(_model_csv(*rows))
+    assert problem in json.dumps(err.value.extra)
+
+
+def test_negative_net_burn_is_allowed():
+    facts = {f.fact: f.value for f in parse_financial_model(_model_csv("2026-10,10,10,100,-5,1,1"))}
+    assert facts["net_burn"] == -5
+
+
+CAP_HEADER = "holder,holder_type,security,shares,invested_eur,as_of\n"
+
+
+def test_cap_table_rejects_negative_shares_and_a_second_total_row():
+    for body, problem in (("Ana,founder,common,-10,0,2026-11-30\n", "Use 0 or more"),
+                          ("Ana,founder,common,10,0,2026-11-30\nTotal,total,,10,,2026-11-30\nTotal,total,,10,,2026-11-30\n",
+                           "A second total row")):
+        with pytest.raises(ProblemError) as err:
+            parse_cap_table(CAP_HEADER + body)
+        assert problem in json.dumps(err.value.extra)
+
+
+def test_round_terms_come_from_the_latest_preferred_round():
+    csv_text = CAP_HEADER + ("Ana,founder,common,700,0,2026-11-30\nSeed fund,investor,preferred,100,100000,2025-03-31\n"
+                             "A fund,investor,preferred,200,400000,2026-11-30\n")
+    facts = {f.fact: f.value for f in parse_cap_table(csv_text)}
+    assert facts["round_size"] == 400000 and facts["pre_money"] == pytest.approx(400000 / 200 * 800)
+
+
+def test_column_letters_continue_past_z():
+    from app.run.ingest import _col
+
+    header = [f"c{i}" for i in range(30)]
+    assert (_col(header, "c0"), _col(header, "c25"), _col(header, "c26"), _col(header, "c27")) == ("A", "Z", "AA", "AB")
+
+
+def test_two_updates_with_the_same_name_are_rejected():
+    files = upload_files() + [("updates", ("2026-10.md", "MRR €1k"))]
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 400 and "same file name" in json.dumps(r.json())
+
+
+def test_amounts_in_another_currency_are_listed_under_not_checked():
+    from app.run.service import demo_documents
+
+    docs = demo_documents()
+    docs = docs.model_copy(update={"deck": docs.deck + "\n## Slide 11 — US\nUS MRR: $12k\n"})
+    run = c.post("/api/v1/runs", files=upload_files(docs)).json()
+    assert any("are not read" in n and "Slide 11" in n for n in run["not_checked"])
+
+
+def test_negative_burn_in_a_preview_gives_no_runway():
+    run = c.get("/api/v1/demo").json()["recorded_run"]
+    burn = next(x for x in run["conflicts"] if x["fact"] == "net_burn" and x["rule"] == "SAME_FACT_DIFF")
+    decision = {"conflict_id": burn["id"], "type": "enter_value", "value": -10000,
+                "evidence": {"document": "Bank export", "kind": "bank"}}
+    r = c.post("/api/v1/runs/preview", json={"run": run, "decision": decision})
+    assert r.status_code == 200 and not any(a["fact"] == "runway_months" for a in r.json()["affected_facts"])
+
+
+def test_a_decision_value_must_be_a_finite_number():
+    run = c.get("/api/v1/demo").json()["recorded_run"]
+    cid = run["conflicts"][0]["id"]
+    body = json.dumps({"run": run, "decision": {"conflict_id": cid, "type": "enter_value", "value": float("nan")}})
+    r = c.post("/api/v1/runs/preview", content=body, headers={"content-type": "application/json"})
+    assert r.status_code in (400, 422)
+
+
+def test_warning_problems_do_not_say_zero_left_and_old_definitions_reach_the_glossary():
+    run = c.get("/api/v1/demo").json()["recorded_run"]
+    warning = next(x for x in run["conflicts"] if x["severity"] == "warning")
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decide_all(run) + [
+        {"conflict_id": warning["id"], "type": "defer"}]})
+    assert r.status_code == 422 and "0 left" not in r.json()["detail"]
+    mrr = next(x for x in run["conflicts"] if x["fact"] == "mrr" and x["as_of"] == "2026-09")
+    defs = {o["fact_id"]: f"meaning {i}" for i, o in enumerate(mrr["options"])}
+    decisions = [d for d in decide_all(run) if d["conflict_id"] != mrr["id"]] + [{
+        "conflict_id": mrr["id"], "type": "definition_difference", "definitions": defs,
+        "evidence": {"document": "Billing export", "kind": "accounting"}}]
+    sheet = c.post("/api/v1/exports", json={"run": run, "decisions": decisions}).json()["fact_sheet_md"]
+    assert "## Glossary" in sheet and "**mrr** 2026-09" in sheet
+
+
+def test_api_responses_carry_security_headers():
+    h = c.get("/api/v1/health").headers
+    assert (h["x-content-type-options"], h["x-frame-options"], h["cache-control"]) == ("nosniff", "DENY", "no-store")
+
+
+def test_forwarding_headers_count_only_on_vercel(monkeypatch):
+    from starlette.requests import Request
+
+    from app.platform.ratelimit import _client
+
+    req = Request({"type": "http", "headers": [(b"x-forwarded-for", b"203.0.113.7")], "client": ("10.0.0.1", 1)})
+    monkeypatch.delenv("VERCEL", raising=False)
+    assert _client(req) == "10.0.0.1"
+    monkeypatch.setenv("VERCEL", "1")
+    assert _client(req) == "203.0.113.7"
+
+
+def test_hosted_deployments_refuse_the_dev_secret(monkeypatch):
+    from app.bootstrap import create_app
+
+    monkeypatch.setenv("RENDER", "true")
+    monkeypatch.setenv("HMAC_SECRET", "short")
+    with pytest.raises(RuntimeError):
+        create_app()
+
+
+def test_a_200_that_is_not_json_falls_back(monkeypatch):
+    import httpx
+
+    from app.platform.llm import client as llm_client
+
+    monkeypatch.setattr(llm_client.httpx, "post", lambda *a, **k: httpx.Response(200, text="<html>busy</html>"))
+    with pytest.raises(LLMUnavailableError):
+        llm_client.chat("https://api.example.test/v1", "k", "m", [{"role": "user", "content": "x"}], 10)

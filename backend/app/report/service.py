@@ -46,7 +46,8 @@ def fact_sheet(run: RunResult, conflicts: list[Conflict], decisions: dict[str, D
             src = next((o for o in c.options if o.fact_id == d.chosen_fact), None)
             rows.append(SheetRow(
                 fact=key, value=_resolved(c, d), unit=unit, as_of=month or c.as_of or _latest_month(here),
-                source=f"{src.doc}, {src.location}" if src else "Entered by founder", evidence=ev,
+                source="Definition difference (see glossary)" if d.type == "definition_difference" else
+                f"{src.doc}, {src.location}" if src else "Entered by founder", evidence=ev,
                 decision=f"{c.id} ({d.type})",
                 definitions=d.definitions if d.type == "definition_difference" else None))
             continue
@@ -172,15 +173,22 @@ def _md_cell(text: object) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
-def fact_sheet_md(rows: list[SheetRow]) -> str:
+def glossary(conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[tuple[str, str | None, str, str]]:
+    """(fact, month, fact id, meaning) for every definition-difference decision, whatever its month."""
+    by_id = {c.id: c for c in conflicts}
+    return [(by_id[cid].fact, by_id[cid].as_of, k, v) for cid, d in decisions.items()
+            if cid in by_id and d.type == "definition_difference" and d.definitions for k, v in d.definitions.items()]
+
+
+def fact_sheet_md(rows: list[SheetRow], terms: list[tuple[str, str | None, str, str]]) -> str:
     lines = ["# Fact sheet", "", "| Fact | Value | As of | Source | Evidence | Decision |",
              "| --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         lines.append("| " + " | ".join(_md_cell(x) for x in (
             r.fact, _value(r), r.as_of or "—", r.source, r.evidence, r.decision or "—")) + " |")
-    glossary = [(r.fact, k, v) for r in rows if r.definitions for k, v in r.definitions.items()]
-    if glossary:
-        lines += ["", "## Glossary", ""] + [f"- **{f}** ({_md_cell(k)}): {_md_cell(v)}" for f, k, v in glossary]
+    if terms:
+        lines += ["", "## Glossary", ""] + [f"- **{f}**{f' {m}' if m else ''} ({_md_cell(k)}): {_md_cell(v)}"
+                                             for f, m, k, v in terms]
     return "\n".join(lines) + "\n"
 
 
@@ -238,6 +246,6 @@ def readiness_md(run: RunResult, conflicts: list[Conflict], decisions: dict[str,
 def build(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> ExportResult:
     sheet = fact_sheet(run, conflicts, decisions)
     fixes = fix_list(run, conflicts, decisions)
-    return ExportResult(fact_sheet_md=fact_sheet_md(sheet), fact_sheet=sheet,
+    return ExportResult(fact_sheet_md=fact_sheet_md(sheet, glossary(conflicts, decisions)), fact_sheet=sheet,
                         readiness_report_md=readiness_md(run, conflicts, decisions, fixes), fix_list=fixes,
                         fix_list_csv=fix_list_csv(fixes), decision_log=decision_log(conflicts, decisions))
