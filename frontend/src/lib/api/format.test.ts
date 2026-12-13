@@ -42,4 +42,9 @@ describe("formatValue", () => {
     expect(formatValue(66.7, "%")).toBe("66.7%");
     expect(formatValue(12, "%")).toBe("12.0%");
   });
+
+  it("says when the model's output limit left lines to the rule-based reader", () => {
+    const notice = runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "regex:unread-lines"] });
+    expect(notice).toMatch(/output limit/);
+  });
 });

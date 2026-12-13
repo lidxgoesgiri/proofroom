@@ -301,4 +301,35 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
     await user.click(screen.getAllByRole("radio")[1]);
     expect(await screen.findByText(/Impact preview unavailable: This run is older than 24 hours/i)).toBeInTheDocument();
   });
+
+  it("restores a draft the founder left on this card and reports new input", async () => {
+    const user = userEvent.setup();
+    const onDraftChange = vi.fn();
+
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+          draft={{
+            selection: { kind: "option", index: 1, option: mockConflict.options[1] },
+            enteredValue: "",
+            definitions: {},
+            evidenceDoc: "Stripe export, Oct 2026",
+            evidenceKind: "",
+            reason: "",
+          }}
+          onDraftChange={onDraftChange}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    expect((screen.getAllByRole("radio")[1] as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByLabelText(/Supporting evidence/i)).toHaveValue("Stripe export, Oct 2026");
+    await user.selectOptions(screen.getByLabelText(/Evidence type/i), "accounting");
+    expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ evidenceKind: "accounting" }));
+  });
 });

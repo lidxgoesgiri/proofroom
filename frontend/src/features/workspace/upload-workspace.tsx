@@ -20,6 +20,8 @@ import { SourceBadge, TickmarkLegend, type SourceCode } from "@/components/tickm
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+const MAX_UPDATES = 12; // the backend accepts at most 12 investor updates
+
 interface SlotSpec {
   id: "capTable" | "financialModel" | "deck" | "updates";
   code: SourceCode;
@@ -167,6 +169,13 @@ export function UploadWorkbench({
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverProblem, setServerProblem] = useState<Problem | null>(null);
+  const problemRef = useRef<HTMLDivElement>(null);
+  // An error from the server (a 400 or 429) appears above the fold: bring it into view and to the keyboard.
+  useEffect(() => {
+    if (!serverProblem) return;
+    problemRef.current?.focus({ preventScroll: true });
+    problemRef.current?.scrollIntoView({ block: "center" });
+  }, [serverProblem]);
   const [templateStatus, setTemplateStatus] = useState<string | null>(null);
 
   const existingRun = useSyncExternalStore(subscribeRunStore, loadRun, () => null);
@@ -196,8 +205,10 @@ export function UploadWorkbench({
       return;
     }
 
-    if (slot.id === "updates" && files.length > 12) {
-      nextErrors[slot.id] = "Upload at most 12 investor update files.";
+    // Updates chosen one at a time add up; a file with the same name replaces the earlier one.
+    const merged = [...updates.filter((p) => !files.some((f) => f.name === p.name)), ...files];
+    if (slot.id === "updates" && merged.length > MAX_UPDATES) {
+      nextErrors[slot.id] = `Upload at most ${MAX_UPDATES} investor updates.`;
       setSlotErrors(nextErrors);
       return;
     }
@@ -227,7 +238,7 @@ export function UploadWorkbench({
     if (slot.id === "deck") setDeck(files[0]);
     else if (slot.id === "capTable") setCapTable(files[0]);
     else if (slot.id === "financialModel") setFinancialModel(files[0]);
-    else setUpdates((prev) => [...prev.filter((p) => !files.some((f) => f.name === p.name)), ...files]);
+    else setUpdates(merged);
   };
 
   const handleDrop = (slot: SlotSpec, e: DragEvent<HTMLDivElement>) => {
@@ -388,6 +399,8 @@ export function UploadWorkbench({
 
               {serverProblem ? (
                 <div
+                  ref={problemRef}
+                  tabIndex={-1}
                   role="alert"
                   className="pr-reveal-up rounded-[8px] border border-redline/50 bg-redline-tint p-4 text-[14px] text-ink"
                 >
@@ -589,7 +602,8 @@ export function UploadWorkbench({
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
                 <p className="text-[13px] text-muted">
-                  {templateStatus ?? "Templates match the Brindille SAS format."}
+                  {templateStatus ??
+                    "Templates are the Brindille SAS demo files, so they contain planted contradictions."}
                 </p>
                 <Button type="submit" variant="primary" size="lg">
                   Run tie-out check

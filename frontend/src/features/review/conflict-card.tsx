@@ -47,6 +47,16 @@ type RadioSelection =
   | { kind: "definition_difference" }
   | { kind: "defer" };
 
+/** What the founder has entered on a card but not decided yet, kept by the parent across card switches. */
+export type CardDraft = {
+  selection: RadioSelection;
+  enteredValue: string;
+  definitions: Record<string, string>;
+  evidenceDoc: string;
+  evidenceKind: EvidenceKind | "";
+  reason: string;
+};
+
 function initialSelection(conflict: Conflict, existing?: Decision): RadioSelection {
   if (!existing) return { kind: "none" };
   if (existing.type === "choose_value") {
@@ -75,6 +85,8 @@ export function ConflictCard({
   cardRef,
   mode = "accordion",
   serverMessages,
+  draft,
+  onDraftChange,
 }: {
   run: RunResult;
   conflict: Conflict;
@@ -86,31 +98,38 @@ export function ConflictCard({
   mode?: "accordion" | "inspector";
   /** Why the export gate rejected this card's decision (422 invalid_decisions). */
   serverMessages?: string[];
+  draft?: CardDraft;
+  onDraftChange?: (draft: CardDraft) => void;
 }) {
   const { reducedMotion } = useMotionMode();
   const baseId = useId();
   const isInspector = mode === "inspector";
   const bodyVisible = isInspector || isOpen;
 
-  const [selection, setSelection] = useState<RadioSelection>(() =>
-    initialSelection(conflict, decision),
+  const [selection, setSelection] = useState<RadioSelection>(
+    () => draft?.selection ?? initialSelection(conflict, decision),
   );
   const [enteredValue, setEnteredValue] = useState<string>(
-    decision?.type === "enter_value" && decision.value !== null && decision.value !== undefined
-      ? String(decision.value)
-      : "",
+    draft?.enteredValue ??
+      (decision?.type === "enter_value" && decision.value !== null && decision.value !== undefined
+        ? String(decision.value)
+        : ""),
   );
   const [definitions, setDefinitions] = useState<Record<string, string>>(
-    decision?.definitions ?? {},
+    draft?.definitions ?? decision?.definitions ?? {},
   );
   const [evidenceDoc, setEvidenceDoc] = useState<string>(
-    decision?.evidence?.document ?? "",
+    draft?.evidenceDoc ?? decision?.evidence?.document ?? "",
   );
   // No default: the founder states what kind of document proves the value.
   const [evidenceKind, setEvidenceKind] = useState<EvidenceKind | "">(
-    decision?.evidence?.kind ?? "",
+    draft?.evidenceKind ?? decision?.evidence?.kind ?? "",
   );
-  const [reason, setReason] = useState<string>(decision?.reason ?? "");
+  const [reason, setReason] = useState<string>(draft?.reason ?? decision?.reason ?? "");
+
+  useEffect(() => {
+    onDraftChange?.({ selection, enteredValue, definitions, evidenceDoc, evidenceKind, reason });
+  }, [selection, enteredValue, definitions, evidenceDoc, evidenceKind, reason, onDraftChange]);
   const [fieldError, setFieldError] = useState<{
     target: "option" | "value" | "definitions" | "evidence" | "kind" | "reason";
     message: string;

@@ -54,16 +54,19 @@ export function ReportWorkspace() {
     return Array.from(set).sort();
   }, [report]);
 
+  // Every definition-difference decision, whatever its month (the fact sheet only shows the latest month).
   const glossaryItems = useMemo(() => {
     if (!report) return [];
-    const items: Array<{ fact: string; key: string; definition: string }> = [];
-    for (const row of report.fact_sheet) {
-      if (!row.definitions) continue;
-      for (const [k, def] of Object.entries(row.definitions)) {
-        items.push({ fact: row.fact, key: k, definition: def });
-      }
-    }
-    return items;
+    return report.decision_log.flatMap((entry) =>
+      entry.type === "definition_difference" && entry.definitions
+        ? Object.entries(entry.definitions).map(([key, definition]) => ({
+            fact: entry.fact,
+            month: entry.as_of,
+            key,
+            definition,
+          }))
+        : [],
+    );
   }, [report]);
 
   return (
@@ -136,6 +139,8 @@ export function ReportWorkspace() {
                 {/* Download & Print Toolbar (FR-12) */}
                 <div className="no-print flex flex-wrap gap-2">
                   <Button
+                    title="proofroom-fact-sheet.md"
+                    aria-label="Download fact sheet (.md)"
                     variant="primary"
                     size="sm"
                     onClick={() =>
@@ -147,9 +152,11 @@ export function ReportWorkspace() {
                     }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Fact sheet (.md)</span>
+                    <span>Fact sheet</span>
                   </Button>
                   <Button
+                    title="proofroom-readiness-report.md"
+                    aria-label="Download readiness report (.md)"
                     variant="secondary"
                     size="sm"
                     onClick={() =>
@@ -161,9 +168,11 @@ export function ReportWorkspace() {
                     }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Readiness report (.md)</span>
+                    <span>Readiness report</span>
                   </Button>
                   <Button
+                    title="proofroom-fix-list.csv"
+                    aria-label="Download fix list (.csv)"
                     variant="secondary"
                     size="sm"
                     onClick={() =>
@@ -175,9 +184,11 @@ export function ReportWorkspace() {
                     }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Fix list (.csv)</span>
+                    <span>Fix list</span>
                   </Button>
                   <Button
+                    title="proofroom-decision-log.json"
+                    aria-label="Download decision log (.json)"
                     variant="secondary"
                     size="sm"
                     onClick={() =>
@@ -189,7 +200,7 @@ export function ReportWorkspace() {
                     }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Decision log (.json)</span>
+                    <span>Decision log</span>
                   </Button>
                   <Button
                     variant="secondary"
@@ -260,7 +271,8 @@ export function ReportWorkspace() {
                       <ul className="space-y-1 text-[13px] text-ink">
                         {glossaryItems.map((item, i) => (
                           <li key={`${item.fact}-${item.key}-${i}`}>
-                            <strong>{formatFactName(item.fact)}</strong> ({item.key}):{" "}
+                            <strong>{formatFactName(item.fact)}</strong>
+                            {item.month ? ` ${formatPeriod(item.month)}` : ""} ({item.key}):{" "}
                             <span className="text-graphite">{item.definition}</span>
                           </li>
                         ))}
@@ -441,6 +453,27 @@ export function ReportWorkspace() {
                           {run.usage.quotes_rejected}
                         </strong>
                       </p>
+                      {run.usage.input_tokens !== undefined ? (
+                        <p>
+                          Tokens in / out:{" "}
+                          <strong className="font-mono text-ink">
+                            {run.usage.input_tokens.toLocaleString("en-US")} /{" "}
+                            {(run.usage.output_tokens ?? 0).toLocaleString("en-US")}
+                          </strong>
+                        </p>
+                      ) : null}
+                      {run.usage.fallback_path && run.usage.fallback_path.length > 0 ? (
+                        <p className="break-words">
+                          Fallback path:{" "}
+                          <span className="font-mono text-ink">{run.usage.fallback_path.join(" > ")}</span>
+                        </p>
+                      ) : null}
+                      {run.usage.recorded_at ? (
+                        <p>Recorded run from {formatTimestamp(run.usage.recorded_at)}</p>
+                      ) : null}
+                      {run.usage.truncated ? (
+                        <p>Some lines were over the per-call token budget; they are listed under Not checked.</p>
+                      ) : null}
                     </section>
                   </>
                 ) : null}

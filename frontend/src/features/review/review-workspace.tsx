@@ -36,7 +36,7 @@ import {
 import { SiteNavbar } from "@/components/site-navbar";
 import { FounderTickMark, TickmarkLegend } from "@/components/tickmarks";
 import { Button } from "@/components/ui/button";
-import { ConflictCard } from "@/features/review/conflict-card";
+import { ConflictCard, type CardDraft } from "@/features/review/conflict-card";
 import { ExportGate } from "@/features/review/export-gate";
 import { FactsLedger } from "@/features/review/facts-ledger";
 
@@ -187,8 +187,12 @@ export function ReviewWorkspace() {
     }
   }, [reducedMotion]);
 
+  // Unsaved card input per conflict, so moving to another card and back keeps what was typed.
+  const [drafts] = useState(() => new Map<string, CardDraft>());
+
   const handleDecide = useCallback(
     (decision: Decision) => {
+      drafts.delete(decision.conflict_id); // the decision now holds what the draft held
       captureFlipState();
       setGateProblem(null);
       const next = { ...decisions, [decision.conflict_id]: decision };
@@ -211,7 +215,7 @@ export function ReviewWorkspace() {
         window.setTimeout(() => inspectorCardRef.current?.focus({ preventScroll: true }), 60);
       }
     },
-    [captureFlipState, decisions, run],
+    [captureFlipState, decisions, drafts, run],
   );
 
   const handleExport = useCallback(async () => {
@@ -615,6 +619,8 @@ export function ReviewWorkspace() {
 
                         <ConflictCard
                           key={activeConflict.id}
+                          draft={drafts.get(activeConflict.id)}
+                          onDraftChange={(d) => drafts.set(activeConflict.id, d)}
                           mode="inspector"
                           run={run}
                           conflict={activeConflict}
