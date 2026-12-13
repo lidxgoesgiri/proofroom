@@ -105,7 +105,7 @@ function HonestWaitingPanel({ fileNames }: { fileNames: string[] }) {
   }, []);
 
   const isLong = elapsedSec >= 60;
-  const count = Math.max(fileNames.length, 4);
+  const count = fileNames.length;
 
   return (
     <section
@@ -207,7 +207,7 @@ export function UploadWorkbench({
         if (slot.id === "deck") return f !== deck;
         if (slot.id === "capTable") return f !== capTable;
         if (slot.id === "financialModel") return f !== financialModel;
-        return !updates.includes(f);
+        return !(updates.includes(f) && files.some((n) => n.name === f.name)); // a same-name update is replaced
       })
       .reduce((acc, f) => acc + f.size, 0);
 
@@ -227,7 +227,7 @@ export function UploadWorkbench({
     if (slot.id === "deck") setDeck(files[0]);
     else if (slot.id === "capTable") setCapTable(files[0]);
     else if (slot.id === "financialModel") setFinancialModel(files[0]);
-    else setUpdates(files);
+    else setUpdates((prev) => [...prev.filter((p) => !files.some((f) => f.name === p.name)), ...files]);
   };
 
   const handleDrop = (slot: SlotSpec, e: DragEvent<HTMLDivElement>) => {

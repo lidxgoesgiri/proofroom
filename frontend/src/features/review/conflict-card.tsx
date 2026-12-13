@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { ensureCoreGsap } from "@/lib/motion/gsap";
 import { MOTION } from "@/lib/motion/tokens";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
-import { previewDecision } from "@/lib/api/client";
+import { ApiProblemError, previewDecision } from "@/lib/api/client";
 import {
   formatDelta,
   formatFactName,
@@ -118,6 +118,7 @@ export function ConflictCard({
 
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const firstRadioRef = useRef<HTMLInputElement>(null);
   const valueInputRef = useRef<HTMLInputElement>(null);
@@ -193,9 +194,19 @@ export function ConflictCard({
       setPreviewLoading(true);
       try {
         const res = await previewDecision(run, previewDraft);
-        if (!cancelled) setPreview(res);
-      } catch {
-        if (!cancelled) setPreview(null);
+        if (!cancelled) {
+          setPreview(res);
+          setPreviewError(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPreview(null);
+          setPreviewError(
+            err instanceof ApiProblemError
+              ? err.message
+              : "the server could not be reached.",
+          );
+        }
       } finally {
         if (!cancelled) setPreviewLoading(false);
       }
@@ -210,6 +221,7 @@ export function ConflictCard({
 
   const activePreview = draftSignature ? preview : null;
   const activePreviewLoading = Boolean(draftSignature) && previewLoading;
+  const activePreviewError = draftSignature ? previewError : null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -734,6 +746,10 @@ export function ConflictCard({
                   </div>
                 ) : null}
               </div>
+            ) : activePreviewError ? (
+              <p role="status" className="text-[12.5px] text-redline">
+                Impact preview unavailable: {activePreviewError} You can still decide.
+              </p>
             ) : null}
 
             {/* Evidence & Reason Fields */}

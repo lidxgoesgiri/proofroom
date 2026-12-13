@@ -84,6 +84,13 @@ def documents_to_fix(facts: list[Fact], conflict: Conflict, value: float | None,
                          should_be=None, note=f"Inputs disagree with the decided value: {o.formula}",
                          conflict_id=conflict.id))
     ix = Index(facts)
+    # an option stands for one value per document, so the same wrong figure on a second slide is found here
+    for f in ix.at(conflict.fact, conflict.as_of):
+        if differs(conflict.fact, f.value, value):
+            push(FixItem(doc=f.source.doc, location=f.source.location, fact=conflict.fact, current=f.value,
+                         should_be=value,
+                         note=f"Replace {fmt(f.value, conflict.unit)} with {fmt(value, conflict.unit)}",
+                         conflict_id=conflict.id))
     for d in derived:
         check = _TOLERANCE.get(d.fact, lambda a, b, k=d.fact: differs(k, a, b))
         for f in ix.at(d.fact, d.as_of):

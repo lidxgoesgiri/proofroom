@@ -70,4 +70,21 @@ describe("UploadWorkbench validation and honest waiting panel (UI-08)", () => {
     expect(screen.queryByText(/Step 1 complete/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
+
+  it("adds investor updates chosen one at a time and replaces a file with the same name", () => {
+    render(
+      <MotionPreferencesProvider>
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
+      </MotionPreferencesProvider>,
+    );
+
+    const updatesInput = screen.getByLabelText(/Investor updates/i) as HTMLInputElement;
+    const sep = new File(["# Sep"], "2026-09.md", { type: "text/markdown" });
+    const oct = new File(["# Oct"], "2026-10.md", { type: "text/markdown" });
+    fireEvent.change(updatesInput, { target: { files: [sep] } });
+    fireEvent.change(updatesInput, { target: { files: [oct] } });
+    fireEvent.change(updatesInput, { target: { files: [oct] } });
+
+    expect(screen.getAllByRole("button", { name: /^Remove 2026-/ })).toHaveLength(2);
+  });
 });

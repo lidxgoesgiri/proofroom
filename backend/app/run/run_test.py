@@ -211,3 +211,19 @@ def test_readiness_report_prints_run_statistics():
     run = c.get("/api/v1/demo").json()["recorded_run"]
     md = c.post("/api/v1/exports", json={"run": run, "decisions": decide_all(run)}).json()["readiness_report_md"]
     assert "(input " in md and "Fallback path:" in md and "Recorded run from" in md
+
+
+def test_the_same_wrong_figure_on_two_slides_gives_two_fixes():
+    from app.run.service import demo_documents
+
+    docs = demo_documents()
+    docs = docs.model_copy(update={"deck": docs.deck + "\n## Slide 10 — Recap\n€380k ARR\n"})
+    run = c.post("/api/v1/runs", files=upload_files(docs)).json()
+    arr = next(x for x in run["conflicts"] if x["rule"] == "ARR_VS_MRR")
+    other = next(o for o in arr["options"] if o["doc"] != "deck.md" and not o["derived"])
+    decisions = [d for d in decide_all(run) if d["conflict_id"] != arr["id"]] + [{
+        "conflict_id": arr["id"], "type": "choose_value", "chosen_fact": other["fact_id"], "value": other["value"],
+        "evidence": {"document": "Stripe export, Oct 2026", "kind": "accounting"}}]
+    fixes = c.post("/api/v1/exports", json={"run": run, "decisions": decisions}).json()["fix_list"]
+    deck_arr = {f["location"] for f in fixes if f["doc"] == "deck.md" and f["fact"] == "arr"}
+    assert {"Slide 3", "Slide 10"} <= deck_arr
