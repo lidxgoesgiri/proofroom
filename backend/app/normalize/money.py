@@ -6,10 +6,14 @@ from dataclasses import dataclass
 _SP = "   "  # space, no-break space, narrow no-break space (French thousands)
 _NUM = rf"\d{{1,3}}(?:[{_SP}.,]\d{{3}})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
 _SCALE = r"k€|K€|M€|Mio|mio|millions?|bn|Md|k|K|M"
+_FOREIGN_PRE = r"US\$|\$|USD|£|GBP|CHF"
+# A minus counts only when it touches the number or its currency: "-5%", "−€10k"; a Markdown bullet "- €42k" does not.
 TOKEN_RE = re.compile(
-    rf"(?P<pre>€|EUR)?[{_SP}]?(?P<num>{_NUM})(?![\d])[{_SP}]?(?P<scale>(?:{_SCALE})(?![a-zA-Z]))?"
-    rf"[{_SP}]?(?P<post>€|EUR\b|euros?\b|%|mois\b|months?\b)?"
+    rf"(?P<sign>(?<![\w.,])[-−–](?=[€$£\dEUGC]))?(?P<pre>€|EUR|{_FOREIGN_PRE})?[{_SP}]?(?P<num>{_NUM})(?![\d])"
+    rf"[{_SP}]?(?P<scale>(?:{_SCALE})(?![a-zA-Z]))?"
+    rf"[{_SP}]?(?P<post>€|EUR\b|euros?\b|USD\b|GBP\b|CHF\b|\$|£|%|mois\b|months?\b)?"
 )
+_FOREIGN_POST = ("usd", "gbp", "chf", "$", "£")
 _SCALES = {"k": 1e3, "K": 1e3, "k€": 1e3, "K€": 1e3, "M": 1e6, "M€": 1e6, "Mio": 1e6, "mio": 1e6,
            "million": 1e6, "millions": 1e6, "bn": 1e9, "Md": 1e9}
 _ANNUAL_RE = re.compile(r"^\s*(?:/\s?(?:yr|year|an)\b|per year|a year|par an|annual|annuel|ARR\b)", re.I)
@@ -27,6 +31,7 @@ class Token:
     months: bool
     scaled: bool
     period: str | None  # "year", "month" or None when the text gives no hint
+    foreign: bool = False  # $, £, USD, GBP or CHF: not euros, so never read as a money fact
 
 
 def parse_number(num: str, scaled: bool = False) -> float:
@@ -48,20 +53,23 @@ def find_tokens(text: str) -> list[Token]:
     out: list[Token] = []
     for m in TOKEN_RE.finditer(text):
         scale = m.group("scale")
+        pre = m.group("pre") or ""
         post = (m.group("post") or "").lower()
-        value = parse_number(m.group("num"), scaled=bool(scale)) * _SCALES.get(scale or "", 1)
+        sign = -1 if m.group("sign") else 1
+        value = sign * parse_number(m.group("num"), scaled=bool(scale)) * _SCALES.get(scale or "", 1)
         tail = text[m.end(): m.end() + 14]
         period = "year" if _ANNUAL_RE.match(tail) else "month" if _MONTHLY_RE.match(tail) else None
         out.append(Token(
-            start=m.start("pre") if m.group("pre") else m.start("num"),
+            start=m.start("sign") if m.group("sign") else m.start("pre") if pre else m.start("num"),
             end=m.end(),
             text=m.group(0).strip(),
             value=value,
-            currency=bool(m.group("pre")) or post in ("€", "eur", "euro", "euros") or "€" in (scale or ""),
+            currency=pre in ("€", "EUR") or post in ("€", "eur", "euro", "euros") or "€" in (scale or ""),
             percent=post == "%",
             months=post in ("mois", "month", "months"),
             scaled=bool(scale),
             period=period,
+            foreign=pre not in ("", "€", "EUR") or post in _FOREIGN_POST,
         ))
     return out
 

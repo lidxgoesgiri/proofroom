@@ -2,12 +2,12 @@
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.extract import keywords
 from app.extract.schema import Candidate
 from app.normalize.money import Token, find_tokens
-from app.run.ingest import Line
+from app.run.ingest import Line, column_header
 from app.run.model import CATALOG
 
 _QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
@@ -23,7 +23,22 @@ def norm(text: str) -> str:
     return _SPACE_RUN.sub(" ", t).strip().casefold()
 
 
+_HEADER_EUR = re.compile(r"€|\bEUR\b", re.I)
+_HEADER_MONTHS = re.compile(r"\b(?:months?|mois)\b", re.I)
+
+
+def with_column_unit(line: Line, t: Token) -> tuple[Token, str]:
+    """(token, column header). A table cell takes its unit from its column: "86,000" under "MRR (€)" is euros."""
+    col = column_header(line, t.start)
+    if not col:
+        return t, ""
+    return replace(t, currency=t.currency or bool(_HEADER_EUR.search(col)), percent=t.percent or "%" in col,
+                   months=t.months or bool(_HEADER_MONTHS.search(col))), col
+
+
 def kind_ok(kind: str, t: Token) -> bool:
+    if t.foreign or (t.value < 0 and kind != "percent"):  # only a growth rate may be negative
+        return False
     if kind == "money":
         return (t.currency or t.scaled) and not t.percent and not t.months
     if kind == "percent":
@@ -65,10 +80,12 @@ def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
         return None, "value not in quote"
     # take the token from the line itself, so units and "/yr" hints come from the document, not the model
     token = next((t for t in find_tokens(line.text) if _same(t.value, in_quote[0].value)), in_quote[0])
+    token, column = with_column_unit(line, token)
     # 3. unit: percent, months, EUR or a plain count, as the fact requires
     if not kind_ok(CATALOG[c.key][0], token):
         return None, "unit does not fit the fact"
-    # 4. keyword: the quote or the slide title names the claimed fact
-    if not (keywords.mentions(c.quote, c.key) or keywords.mentions(line.title, c.key)):
+    # 4. keyword: the quote or the slide title names the claimed fact; a table cell needs its own column to name it
+    context = column if column else line.title
+    if not (keywords.mentions(c.quote, c.key) or keywords.mentions(context, c.key)):
         return None, "no keyword for this fact in quote or title"
     return Verified(line, c.key, token, c.quote, c.period), ""

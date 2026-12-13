@@ -216,3 +216,45 @@ def test_cut_reply_keeps_complete_items_and_regex_reads_the_rest():
 def test_regex_skips_projections():
     deck = deck_lines("## Slide 9 — Vision\nWe aim to reach €100k MRR by the end of 2027.")
     assert service.extract(deck, [], Router(Settings(llm_provider="none"))).facts == []
+
+
+# Audit fixes (P1)
+def _facts(deck_md: str) -> dict[tuple[str, str | None], float]:
+    """Regex extraction of a deck, verified, as {(fact, month): value}."""
+    from app.extract import regex
+
+    lines = deck_lines(deck_md)
+    by_id = {x.id: x for x in lines}
+    out = {}
+    for c in regex.candidates(lines):
+        v, _ = verify(c, by_id)
+        if v:
+            out[(v.key, c.period or by_id[c.line_id].month)] = v.token.value
+    return out
+
+
+def test_negative_growth_keeps_its_sign_and_foreign_currency_is_not_read_as_euros():
+    facts = _facts("## Slide 3 — Traction (Oct 2026)\nMoM growth: -5%\n\nMRR: $42k")
+    assert facts.get(("growth_mom", "2026-10")) == -5.0
+    assert ("mrr", "2026-10") not in facts
+
+
+def test_table_cells_take_fact_and_unit_from_their_column():
+    deck = ("## Slide 5 — History\n| Month | MRR (€) | Paying customers |\n|---|---:|---:|\n"
+            "| Aug 2026 | 86,000 | 158 |")
+    assert _facts(deck) == {("mrr", "2026-08"): 86000.0, ("paying_customers", "2026-08"): 158.0}
+    row = next(x for x in deck_lines(deck) if "86,000" in x.text)
+    assert x_text_is_verbatim(row.text) and row in prefilter.select(deck_lines(deck))
+    wrong = Candidate(key="mrr", value_text="158", period="2026-08", line_id=row.id, quote="158")
+    assert verify(wrong, {row.id: row})[0] is None, "a count column cannot become MRR"
+
+
+def x_text_is_verbatim(text: str) -> bool:
+    return text == "| Aug 2026 | 86,000 | 158 |"
+
+
+def test_in_line_with_plan_is_an_actual_figure_and_a_keyword_never_takes_a_number_from_another_sentence():
+    facts = _facts("## Slide 6 — Cash (Sep 2026)\n"
+                   "Cash in bank at 30 September: €1.95M. Net burn for the month was €120k, in line with plan.\n"
+                   "We plan to reach €100k MRR by the end of 2027.")
+    assert facts == {("cash", "2026-09"): 1950000.0, ("net_burn", "2026-09"): 120000.0}

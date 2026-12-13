@@ -5,17 +5,20 @@ import re
 from bisect import bisect_left, bisect_right
 
 from app.extract import keywords
-from app.extract.quotes import kind_ok
+from app.extract.quotes import kind_ok, with_column_unit
 from app.extract.schema import Candidate
 from app.normalize.money import Token, find_tokens
 from app.normalize.period import find_months
 from app.run.ingest import Line
 from app.run.model import CATALOG
 
+# Forward-looking phrases only: "in line with plan" or "under budget" describe an actual month and stay readable.
 PROJECTION_RE = re.compile(
-    r"\b(target|goal|aim|aiming|plan|planning|forecast|projected|expect|budget|by (?:the )?end of|"
+    r"\b(targets?|targeted|goal|forecasts?|projected|projection|by (?:the )?end of|aim(?:s|ing)? (?:to|for|at)|"
+    r"plan(?:s|ning|ned)? (?:to|for|on)|expect(?:s|ed|ing)? (?:to|that)|budget(?:s|ed)? for|"
     r"objectif|pr[ée]vision|pr[ée]voyons|visons|ambition|d'ici)\b", re.I)
 MAX_GAP = 40
+_SENTENCE_END = re.compile(r"[.;!?](?:\s|$)")  # a keyword never takes a number from another sentence
 MAX_CANDIDATES = 2000  # a real data room has a few hundred; more means junk input
 
 
@@ -42,10 +45,23 @@ def candidates(lines: list[Line]) -> list[Candidate]:
     out: list[Candidate] = []
     for line in lines:
         if not PROJECTION_RE.search(line.text):
-            out.extend(_line(line))
+            out.extend(_table_row(line) if line.header else _line(line))
         if len(out) >= MAX_CANDIDATES:
             break
     return out[:MAX_CANDIDATES]
+
+
+def _table_row(line: Line) -> list[Candidate]:
+    """A table cell: the fact comes from its column header, the month from the row, the quote is the cell value."""
+    out = []
+    months = find_months(line.text)
+    for t in find_tokens(line.text):
+        cell, column = with_column_unit(line, t)
+        facts = [fact for _, _, fact in keywords.spans(column)]
+        if facts and kind_ok(CATALOG[facts[0]][0], cell):
+            out.append(Candidate(key=facts[0], value_text=t.text[:40], period=line_month(line.text, t.start, months),
+                                 line_id=line.id, quote=t.text))
+    return out
 
 
 def _line(line: Line) -> list[Candidate]:
@@ -59,7 +75,8 @@ def _line(line: Line) -> list[Candidate]:
         for ti in range(bisect_left(starts, ks - MAX_GAP - 40), bisect_right(starts, ke + MAX_GAP)):
             t = toks[ti]
             gap = t.start - ke if t.start >= ke else ks - t.end if t.end <= ks else 0
-            if 0 <= gap <= MAX_GAP and kind_ok(CATALOG[fact][0], t):
+            between = text[ke:t.start] if t.start >= ke else text[t.end:ks] if t.end <= ks else ""
+            if 0 <= gap <= MAX_GAP and not _SENTENCE_END.search(between) and kind_ok(CATALOG[fact][0], t):
                 pairs.append((gap, ki, ti))
     used_k, used_t = set(), set()
     out = []

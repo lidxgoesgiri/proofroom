@@ -32,6 +32,16 @@ class Line:
     text: str
     title: str  # slide heading, sent as context; never a source on its own
     month: str | None  # month of the slide or update, used when the line names none
+    header: str = ""  # for a Markdown table row: the table's header row, so a cell gets its column's fact and unit
+
+
+def column_header(line: Line, pos: int) -> str:
+    """Header of the table column at character `pos` of a table row ("" outside tables)."""
+    if not line.header:
+        return ""
+    cols = [c.strip() for c in line.header.strip().strip("|").split("|")]
+    i = line.text[:pos].count("|") - (1 if line.text.lstrip().startswith("|") else 0)
+    return cols[i] if 0 <= i < len(cols) else ""
 
 
 def schema_error(file: str, errors: list[dict]) -> ProblemError:
@@ -212,9 +222,27 @@ def deck_lines(text: str, doc: str = "deck.md") -> list[Line]:
     for title, num, body in slides:
         month = first_month(title) or first_month(body) or fallback
         label = f"Slide {num}" if num else ("Deck" if len(slides) == 1 else "Deck header")
-        for n, raw in enumerate(body.removeprefix("\n").splitlines(), start=1):  # l1 = first line after heading
+        rows = body.removeprefix("\n").splitlines()
+        for n, (raw, header) in enumerate(zip(rows, _table_headers(rows), strict=True), start=1):  # l1 = first line
             if raw.strip() and not _TABLE_RULE.match(raw):
-                out.append(Line(f"deck:s{num}:l{n}", doc, label, raw.strip(), title.strip() if num else "", month))
+                out.append(Line(f"deck:s{num}:l{n}", doc, label, raw.strip(), title.strip() if num else "", month,
+                                header))
+    return out
+
+
+def _table_headers(rows: list[str]) -> list[str]:
+    """For each row, the header row of the Markdown table whose body it belongs to, else ""."""
+    out, header = [], ""
+    for i, raw in enumerate(rows):
+        s = raw.strip()
+        if _TABLE_RULE.match(raw):
+            out.append("")
+        elif s.startswith("|") and i + 1 < len(rows) and _TABLE_RULE.match(rows[i + 1]):
+            header = s
+            out.append("")
+        else:
+            header = header if s.startswith("|") else ""
+            out.append(header)
     return out
 
 
@@ -228,8 +256,9 @@ def update_lines(text: str, doc: str) -> list[Line]:
     text = strip_html(text)
     month = update_month(name) or doc_month(text)
     key = month or re.sub(r"\.md$", "", name)
-    return [Line(f"update:{key}:l{n}", doc, f"Line {n}", raw.strip(), "", month)
-            for n, raw in enumerate(text.splitlines(), start=1)
+    rows = text.splitlines()
+    return [Line(f"update:{key}:l{n}", doc, f"Line {n}", raw.strip(), "", month, header)
+            for n, (raw, header) in enumerate(zip(rows, _table_headers(rows), strict=True), start=1)
             if raw.strip() and not _TABLE_RULE.match(raw)]
 
 

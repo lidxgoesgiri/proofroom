@@ -26,10 +26,25 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const DESCRIPTION =
+  "Find the numbers in your data room that disagree, before an investor does. Deterministic due-diligence tie-out checks with a mandatory founder checkpoint.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://proofroom-delta.vercel.app"),
   title: "Proofroom — AI reads. Code checks. You decide.",
-  description:
-    "Find the numbers in your data room that disagree, before an investor does. Deterministic due-diligence tie-out checks with a mandatory founder checkpoint.",
+  description: DESCRIPTION,
+  openGraph: {
+    title: "Proofroom — AI reads. Code checks. You decide.",
+    description: DESCRIPTION,
+    url: "/",
+    siteName: "Proofroom",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Proofroom — AI reads. Code checks. You decide.",
+    description: DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {

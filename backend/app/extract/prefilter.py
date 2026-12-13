@@ -12,7 +12,13 @@ def has_figure(text: str) -> bool:
 
 
 def select(lines: list[Line]) -> list[Line]:
-    return [line for line in lines if has_figure(line.text)]
+    """A table row qualifies when its own numbers sit under a header that names a fact or a unit."""
+    return [line for line in lines
+            if has_figure(line.text) or (line.header and has_figure(f"{line.text} {line.header}"))]
+
+
+def _header_row(line: Line) -> str:
+    return f"# Table columns: {line.header}  (context only, not a source)"
 
 
 def estimate_tokens(text: str) -> int:
@@ -21,12 +27,16 @@ def estimate_tokens(text: str) -> int:
 
 def render(lines: list[Line]) -> str:
     """Lines grouped under their slide title, one `line_id: text` per row."""
-    out, title = [], None
+    out, title, header = [], None, ""
     for line in lines:
         if line.title != title:
-            title = line.title
+            title, header = line.title, ""
             if title:
                 out.append(f"# {title}  (context only, not a source)")
+        if line.header != header:
+            header = line.header
+            if header:
+                out.append(_header_row(line))
         out.append(f"[{line.id}] {line.text}")
     return "\n".join(out)
 
@@ -43,8 +53,10 @@ def fit(lines: list[Line], budget: int) -> tuple[list[Line], list[Line]]:
         cost = estimate_tokens(f"[{line.id}] {line.text}\n")
         if line.title and line.title not in titles:
             cost += estimate_tokens(f"# {line.title}  (context only, not a source)\n")
+        if line.header and line.header not in titles:
+            cost += estimate_tokens(_header_row(line) + "\n")
         if used + cost <= budget:
             used += cost
             keep.add(i)
-            titles.add(line.title)
+            titles.update((line.title, line.header))
     return [lines[i] for i in sorted(keep)], [lines[i] for i in range(len(lines)) if i not in keep]

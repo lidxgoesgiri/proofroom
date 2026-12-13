@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
 import { ConflictCard } from "@/features/review/conflict-card";
+import { ApiProblemError, previewDecision } from "@/lib/api/client";
 import type { Conflict, RunResult } from "@/lib/api/types";
 
-vi.mock("@/lib/api/client", () => ({
+vi.mock("@/lib/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/client")>()),
   previewDecision: vi.fn().mockResolvedValue({
     resolved_value: 504000,
     affected_facts: [],
@@ -272,5 +274,31 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(why);
   });
-});
 
+  it("says when the impact preview fails instead of hiding it", async () => {
+    const user = userEvent.setup();
+    vi.mocked(previewDecision).mockRejectedValueOnce(
+      new ApiProblemError({
+        type: "/problems/run-expired",
+        title: "Run expired",
+        status: 400,
+        detail: "This run is older than 24 hours. Start a new check.",
+      }),
+    );
+
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getAllByRole("radio")[1]);
+    expect(await screen.findByText(/Impact preview unavailable: This run is older than 24 hours/i)).toBeInTheDocument();
+  });
+});
