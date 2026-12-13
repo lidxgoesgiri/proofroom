@@ -16,3 +16,11 @@ next-env.d.ts
 frontend/AGENTS.md
 .vercel/
 .DS_Store
+
+# Internal planning and pilot working files stay local
+*PRD*
+*prd*
+docs/BACKLOG.md
+docs/submission/pilot/answer-key.md
+docs/submission/pilot/results.csv
+*.local.md
