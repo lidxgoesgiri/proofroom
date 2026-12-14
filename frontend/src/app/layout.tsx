@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
 import { SiteFooter } from "@/components/site-footer";
@@ -58,11 +59,13 @@ export const viewport: Viewport = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("proofroom:theme");document.documentElement.dataset.theme=t==="light"?"light":"dark";}catch(e){document.documentElement.dataset.theme="dark";}})();`;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Set per request by src/proxy.ts; reading it renders every page on request, so each one gets its own nonce.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       lang="en"
@@ -71,7 +74,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="flex min-h-dvh flex-col bg-sheet text-ink font-sans">
         <MotionPreferencesProvider>
