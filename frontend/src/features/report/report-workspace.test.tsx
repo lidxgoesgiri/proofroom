@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
-import { ReportWorkspace } from "@/features/report/report-workspace";
+import { ReportWorkspace, safeFence } from "@/features/report/report-workspace";
 import { triggerDownload } from "@/lib/api/client";
 import { saveExportResult, saveRun } from "@/lib/store/run-store";
 import type { ExportResult, RunResult } from "@/lib/api/types";
@@ -90,5 +90,20 @@ describe("ReportWorkspace export pack", () => {
     for (const part of [report.fact_sheet_md, report.readiness_report_md, report.fix_list_csv, '"conflict_id": "C-03"']) {
       expect(content).toContain(part.trim());
     }
+  });
+
+  it("keeps a code fence typed in a founder note from closing the pack's code blocks early", () => {
+    expect(safeFence("no backticks")).toBe("```");
+    expect(safeFence("a ``` b ```` c")).toBe("`````");
+    const note = "```\n<script>alert(2)</script>";
+    act(() => saveExportResult({ ...report, decision_log: [{ ...report.decision_log[2], reason: note }] }));
+    view();
+
+    fireEvent.click(screen.getByRole("button", { name: /Download full pack/i }));
+    const [content] = vi.mocked(triggerDownload).mock.calls.at(-1)!;
+    const json = content.slice(content.indexOf("# Decision log (JSON)"));
+    expect(json).toMatch(/^````json$/m);
+    expect(json.trimEnd().endsWith("\n````")).toBe(true);
+    expect(JSON.parse(json.split("\n").slice(3, -2).join("\n"))[0].reason).toBe(note); // the JSON stays as typed
   });
 });

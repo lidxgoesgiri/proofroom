@@ -24,8 +24,17 @@ import { StatusToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+/** A code fence longer than any backtick run in content, so a ``` typed in a founder note cannot close the block. */
+export function safeFence(content: string): string {
+  const longest = (content.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 0);
+  return "`".repeat(Math.max(3, longest + 1));
+}
+
 /** Everything the export holds in one Markdown file: no zip library needed. */
 function fullPack(report: ExportResult, runId: string): string {
+  const csv = report.fix_list_csv.trim();
+  const json = JSON.stringify(report.decision_log, null, 2);
+  const [csvFence, jsonFence] = [safeFence(csv), safeFence(json)];
   return [
     `# Proofroom data room pack (${runId})`,
     "",
@@ -35,15 +44,15 @@ function fullPack(report: ExportResult, runId: string): string {
     "",
     "# Fix list (CSV)",
     "",
-    "```csv",
-    report.fix_list_csv.trim(),
-    "```",
+    `${csvFence}csv`,
+    csv,
+    csvFence,
     "",
     "# Decision log (JSON)",
     "",
-    "```json",
-    JSON.stringify(report.decision_log, null, 2),
-    "```",
+    `${jsonFence}json`,
+    json,
+    jsonFence,
     "",
   ].join("\n");
 }
