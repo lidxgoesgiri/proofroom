@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { loadLandingGsap } from "@/lib/motion/gsap";
+import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 
 /**

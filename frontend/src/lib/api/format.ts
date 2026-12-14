@@ -32,26 +32,31 @@ const RULE_LABELS: Record<string, string> = {
   STALE_FACT: "Deck figure is older than the latest investor update",
 };
 
-const eurFmt = new Intl.NumberFormat("en-IE", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 0,
-});
+let numberFormats: Record<"eur" | "int" | "dec" | "pct", Intl.NumberFormat> | null = null;
 
-const intFmt = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 0,
-});
-
-const decFmt = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-// Two decimals for percentages, so 66.67% (cap table) and 66.7% (deck) stay distinguishable.
-const pctFmt = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 2,
-});
+// Built on first use, not at import: creating Intl formatters is slow, and the upload screen loads this module.
+function fmt() {
+  numberFormats ??= {
+    eur: new Intl.NumberFormat("en-IE", {
+      style: "currency",
+      currency: "EUR",
+      maximumFractionDigits: 0,
+    }),
+    int: new Intl.NumberFormat("en-US", {
+      maximumFractionDigits: 0,
+    }),
+    dec: new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
+    // Two decimals for percentages, so 66.67% (cap table) and 66.7% (deck) stay distinguishable.
+    pct: new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 2,
+    }),
+  };
+  return numberFormats;
+}
 
 export function formatFactName(key: string): string {
   return FACT_LABELS[key] ?? key.replaceAll("_", " ");
@@ -66,18 +71,18 @@ export function formatValue(value: number | null | undefined, unit: string): str
     return "—";
   }
   if (unit.startsWith("EUR")) {
-    return eurFmt.format(value);
+    return fmt().eur.format(value);
   }
   if (unit === "%") {
-    return `${pctFmt.format(value)}%`;
+    return `${fmt().pct.format(value)}%`;
   }
   if (unit === "months") {
-    return `${decFmt.format(value)} months`;
+    return `${fmt().dec.format(value)} months`;
   }
   if (unit === "shares") {
-    return `${intFmt.format(value)} shares`;
+    return `${fmt().int.format(value)} shares`;
   }
-  return intFmt.format(value);
+  return fmt().int.format(value);
 }
 
 export function formatDelta(from: number, to: number, unit: string): string {
@@ -85,15 +90,15 @@ export function formatDelta(from: number, to: number, unit: string): string {
   const sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
   const abs = Math.abs(diff);
   if (unit.startsWith("EUR")) {
-    return `${sign}${eurFmt.format(abs)}`;
+    return `${sign}${fmt().eur.format(abs)}`;
   }
   if (unit === "%") {
-    return `${sign}${pctFmt.format(abs)} pts`;
+    return `${sign}${fmt().pct.format(abs)} pts`;
   }
   if (unit === "months") {
-    return `${sign}${decFmt.format(abs)} mo`;
+    return `${sign}${fmt().dec.format(abs)} mo`;
   }
-  return `${sign}${intFmt.format(abs)}`;
+  return `${sign}${fmt().int.format(abs)}`;
 }
 
 export function formatPeriod(asOf: string | null | undefined): string {

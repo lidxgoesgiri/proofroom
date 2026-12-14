@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, FileSpreadsheet, FileText, Lock, ShieldCheck } from "lucide-react";
-import { ensureCoreGsap, loadLandingGsap } from "@/lib/motion/gsap";
+import gsap from "gsap";
+import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 import {
   ConflictInequalityMark,
@@ -190,7 +191,6 @@ export function HeroSection({
   // Sequential choreographed Hero entrance — elements cascade cleanly instead of popping together
   useEffect(() => {
     if (reducedMotion || !heroCopyRef.current) return;
-    const { gsap } = ensureCoreGsap();
     const ctx = gsap.context(() => {
       const badge = heroCopyRef.current!.querySelector("[data-hero-badge]");
       const sub = heroCopyRef.current!.querySelector("[data-hero-sub]");

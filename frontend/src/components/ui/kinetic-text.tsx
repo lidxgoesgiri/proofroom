@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ensureCoreGsap, loadLandingGsap } from "@/lib/motion/gsap";
+import gsap from "gsap";
+import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 import { AuditNotation, type NotationTone } from "@/components/ui/audit-notation";
 import type { types as NotationType } from "react-rough-notation/dist/RoughNotation/types";
@@ -64,7 +65,6 @@ export function KineticText({
     let cleanup: (() => void) | undefined;
 
     if (mode === "hero") {
-      const { gsap } = ensureCoreGsap();
       const ctx = gsap.context(() => {
         gsap.fromTo(
           words,
