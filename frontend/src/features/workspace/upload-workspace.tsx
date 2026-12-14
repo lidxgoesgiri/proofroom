@@ -239,7 +239,10 @@ export function UploadWorkbench({
         // all three months, so the full demo (22 conflicts) can be rebuilt from this page
         const names = Object.keys(docs.updates).sort();
         for (const name of names) triggerDownload(docs.updates[name], name, "text/markdown;charset=utf-8");
-        setTemplateStatus(`Downloaded ${names.length} sample updates (${names.join(", ")})`);
+        // a browser may hold the 2nd and 3rd file behind a "multiple downloads" prompt: claim only what started
+        setTemplateStatus(
+          `Started ${names.length} sample downloads (${names.join(", ")}). If your browser asks, allow multiple downloads.`,
+        );
         return;
       }
       if (templateName === "cap_table.csv") {

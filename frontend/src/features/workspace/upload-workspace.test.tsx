@@ -221,7 +221,10 @@ describe("UploadWorkbench key safety", () => {
       ["2026-11.md", "nov"],
     ]);
     expect(
-      await screen.findByText("Downloaded 3 sample updates (2026-09.md, 2026-10.md, 2026-11.md)"),
+      // the browser may hold the 2nd and 3rd file behind a "multiple downloads" prompt: claim only what was started
+      await screen.findByText(
+        "Started 3 sample downloads (2026-09.md, 2026-10.md, 2026-11.md). If your browser asks, allow multiple downloads.",
+      ),
     ).toBeInTheDocument();
   });
 });
