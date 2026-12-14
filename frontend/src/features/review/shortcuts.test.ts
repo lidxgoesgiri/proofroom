@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reviewShortcut } from "@/features/review/shortcuts";
+import { altArrowsTaken, reviewShortcut } from "@/features/review/shortcuts";
 
 const key = (k: string, mods: Partial<Record<"altKey" | "ctrlKey" | "metaKey" | "shiftKey", boolean>> = {}) => ({
   key: k,
@@ -23,5 +23,21 @@ describe("review keyboard shortcuts", () => {
     expect(reviewShortcut(key("ArrowRight"), false)).toBeNull();
     expect(reviewShortcut(key("ArrowLeft", { altKey: true, shiftKey: true }), false)).toBeNull();
     expect(reviewShortcut(key("Enter"), true)).toBeNull();
+  });
+});
+
+describe("who owns Alt+arrows", () => {
+  const el = (html: string) => {
+    document.body.innerHTML = html;
+    return document.body.firstElementChild;
+  };
+
+  it("leaves them to a text field only on macOS, where they jump words; elsewhere they would mean browser Back", () => {
+    expect(altArrowsTaken(el('<input type="text">'), "MacIntel")).toBe(true);
+    expect(altArrowsTaken(el("<textarea></textarea>"), "MacIntel")).toBe(true);
+    expect(altArrowsTaken(el('<input type="text">'), "Win32")).toBe(false);
+    expect(altArrowsTaken(el('<input type="radio">'), "MacIntel")).toBe(false);
+    expect(altArrowsTaken(el("<select></select>"), "MacIntel")).toBe(false);
+    expect(altArrowsTaken(null, "MacIntel")).toBe(false);
   });
 });

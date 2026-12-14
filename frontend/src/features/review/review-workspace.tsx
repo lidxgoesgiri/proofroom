@@ -40,7 +40,7 @@ import { Button } from "@/components/ui/button";
 import { ConflictCard, type CardDraft } from "@/features/review/conflict-card";
 import { ExportGate } from "@/features/review/export-gate";
 import { FactsLedger } from "@/features/review/facts-ledger";
-import { reviewShortcut } from "@/features/review/shortcuts";
+import { altArrowsTaken, reviewShortcut } from "@/features/review/shortcuts";
 import { HonestWaitingPanel } from "@/features/workspace/waiting-panel";
 
 const DEMO_FILES = ["deck.md", "cap_table.csv", "financial_model.csv", "updates/2026-09..11.md"];
@@ -329,9 +329,7 @@ export function ReviewWorkspace() {
   useEffect(() => {
     if (!run || viewMode !== "decide") return;
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      const inTextField = Boolean(el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)));
-      const action = reviewShortcut(e, inTextField);
+      const action = reviewShortcut(e, altArrowsTaken(e.target, navigator.platform || navigator.userAgent));
       if (!action) return;
       e.preventDefault();
       if (action === "decide") inspectorCardRef.current?.querySelector("form")?.requestSubmit();

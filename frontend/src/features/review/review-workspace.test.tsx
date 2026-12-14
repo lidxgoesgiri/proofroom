@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
@@ -65,5 +65,34 @@ describe("ReviewWorkspace live run", () => {
     await user.click(screen.getByRole("button", { name: /^Run live$/i }));
     expect(await screen.findByText(/Reading 4 files, 0:00/i)).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+});
+
+describe("ReviewWorkspace keyboard", () => {
+  beforeEach(() => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false, media: query, onchange: null,
+        addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+      })),
+    });
+    window.sessionStorage.clear();
+    const second = { ...recorded.conflicts[0], id: "C-02", fact: "mrr", unit: "EUR/month" };
+    act(() => saveRun({ ...recorded, conflicts: [recorded.conflicts[0], second] }));
+  });
+
+  it("takes Alt+arrow from a focused radio instead of letting the browser go Back", () => {
+    render(
+      <MotionPreferencesProvider>
+        <ReviewWorkspace />
+      </MotionPreferencesProvider>,
+    );
+    const radio = screen.getAllByRole("radio")[0];
+    radio.focus();
+    const event = createEvent.keyDown(radio, { key: "ArrowRight", altKey: true });
+    fireEvent(radio, event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByText(/Inspecting 2 of 2/)).toBeInTheDocument();
   });
 });
