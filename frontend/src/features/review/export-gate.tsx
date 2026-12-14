@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isCheckpointProblem } from "@/lib/api/client";
 import type { CheckpointProblem, Problem } from "@/lib/api/types";
 import { ExportGateLock, FounderTickMark } from "@/components/tickmarks";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,9 @@ export function ExportGate({
   warningsDecided,
   exporting,
   gateProblem,
+  hasClashes = false,
   onExport,
+  onSelectConflict,
 }: {
   criticalTotal: number;
   criticalLeft: number;
@@ -27,9 +30,14 @@ export function ExportGate({
   warningsDecided: number;
   exporting: boolean;
   gateProblem: Problem | CheckpointProblem | null;
+  /** Some decisions give one document figure different values: export will answer 422 until one changes. */
+  hasClashes?: boolean;
   onExport: () => void;
+  /** Opens a conflict's card from the list of rejected decisions. */
+  onSelectConflict?: (conflictId: string) => void;
 }) {
   const unlocked = criticalLeft === 0;
+  const rejected = gateProblem && isCheckpointProblem(gateProblem) ? gateProblem.invalid_decisions : [];
 
   return (
     <section
@@ -73,9 +81,11 @@ export function ExportGate({
               </p>
             </div>
             <p className="text-[12.5px] text-graphite">
-              {unlocked
-                ? "All critical conflicts verified with evidence. Server will re-verify on export."
-                : "Decide every critical conflict with primary evidence to unlock export."}
+              {!unlocked
+                ? "Decide every critical conflict with primary evidence to unlock export."
+                : hasClashes
+                  ? "Resolve disagreeing decisions before export."
+                  : "All critical conflicts verified with evidence. Server will re-verify on export."}
             </p>
           </div>
         </div>
@@ -133,6 +143,23 @@ export function ExportGate({
                 Start a new check
               </Link>
             </>
+          ) : null}
+          {rejected.length > 0 ? (
+            <ul className="mt-2 space-y-1.5">
+              {rejected.map((item) => (
+                <li key={item.conflict_id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <button
+                    type="button"
+                    aria-label={`Go to ${item.conflict_id}`}
+                    onClick={() => onSelectConflict?.(item.conflict_id)}
+                    className="pr-pressable min-h-[28px] shrink-0 cursor-pointer rounded-full border border-redline/40 bg-paper px-2.5 font-mono text-[12px] font-medium text-ink hover:border-ink"
+                  >
+                    {item.conflict_id}
+                  </button>
+                  <span>{item.messages.join(" ")}</span>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </div>
       ) : null}

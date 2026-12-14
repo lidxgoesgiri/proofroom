@@ -1,8 +1,9 @@
 """You decide: the backend gate. Export stays locked until every critical conflict has a decision and evidence."""
 
+from collections import Counter
 from datetime import UTC, datetime
 
-from app.checkpoint.model import Decision, ExportResult, PreviewRequest, PreviewResult
+from app.checkpoint.model import ClashItem, Decision, ExportResult, PreviewRequest, PreviewResult
 from app.platform.apperr import ProblemError
 from app.platform.config import RULES_VERSION
 from app.platform.signing import verify
@@ -87,13 +88,23 @@ def has_evidence(d: Decision) -> bool:
     return d.type == "defer" or (d.evidence is not None and bool(d.evidence.document.strip()))
 
 
+def refuse_duplicates(decisions: list[Decision]) -> None:
+    """One decision per conflict: a second one would silently replace the first."""
+    dups = sorted(cid for cid, n in Counter(d.conflict_id for d in decisions).items() if n > 1)
+    if dups:
+        raise ProblemError(400, "duplicate-decision", "Duplicate decisions",
+                           f"Multiple decisions were sent for {', '.join(dups)}. Send one decision per conflict.",
+                           duplicates=dups)
+
+
 def gate(conflicts: list[Conflict], decisions: list[Decision]) -> dict[str, Decision]:
+    refuse_duplicates(decisions)
     by_id = {c.id: c for c in conflicts}
     unknown = sorted({d.conflict_id for d in decisions} - by_id.keys())
     if unknown:
         raise ProblemError(400, "unknown-conflict", "Unknown conflict",
                            "Some decisions refer to conflicts that are not in this run.", unknown=unknown)
-    latest = {d.conflict_id: d for d in decisions}  # last decision per conflict wins
+    latest = {d.conflict_id: d for d in decisions}
     invalid = [{"conflict_id": cid, "messages": p} for cid, d in latest.items() if (p := problems(by_id[cid], d))]
     bad = {i["conflict_id"] for i in invalid}
     undecided = [c.id for c in conflicts if c.severity == "critical" and (c.id not in latest or c.id in bad)]
@@ -110,6 +121,7 @@ def gate(conflicts: list[Conflict], decisions: list[Decision]) -> dict[str, Deci
 
 def preview(req: PreviewRequest, secret: str) -> PreviewResult:
     conflicts = trusted_conflicts(req.run, secret)
+    refuse_duplicates(req.decisions)
     conflict = next((c for c in conflicts if c.id == req.decision.conflict_id), None)
     if conflict is None:
         raise ProblemError(400, "unknown-conflict", "Unknown conflict", "This conflict is not in the run.",
@@ -123,19 +135,28 @@ def preview(req: PreviewRequest, secret: str) -> PreviewResult:
     decided = report.overrides(conflicts, others)  # same inputs the export uses, so preview and export agree
     derived = (impact.derived_facts(req.run.facts, conflict.fact, conflict.as_of, value, decided)
                if value is not None else [])
+    clashes = []  # the same check export runs, so a disagreement shows before the founder decides
+    for figure, settings in report.clashes(req.run, conflicts, {**others, conflict.id: req.decision}):
+        mine_first = sorted(settings, key=lambda s: s[0] != conflict.id)
+        if mine_first[0][0] == conflict.id:
+            clashes.append(ClashItem(conflict_ids=list(dict.fromkeys(cid for cid, _ in mine_first)), doc=figure[0],
+                                     location=figure[1], fact=figure[2], message=sentence(figure, mine_first)))
     return PreviewResult(resolved_value=value, affected_facts=derived,
-                         documents_to_fix=impact.documents_to_fix(req.run.facts, conflict, value, derived))
+                         documents_to_fix=impact.documents_to_fix(req.run.facts, conflict, value, derived),
+                         clashes=clashes)
+
+
+def sentence(figure: report.Figure, settings: list[tuple[str, float]]) -> str:
+    """One line per figure: C-07 and C-03 give deck.md (Slide 6) different values: 14.0 months vs 10.9 months."""
+    by_id: dict[str, float] = {}
+    for cid, value in settings:
+        by_id.setdefault(cid, value)
+    values = " vs ".join(fmt(v, CATALOG[figure[2]][1]) for v in dict.fromkeys(by_id.values()))
+    return f"{' and '.join(by_id)} give {figure[0]} ({figure[1]}) different values: {values}."
 
 
 def _disagreement(found: list[tuple[report.Figure, list[tuple[str, float]]]]) -> ProblemError:
     """Decisions that give one document figure different values must be settled before export."""
-    def sentence(figure: report.Figure, settings: list[tuple[str, float]]) -> str:
-        by_id: dict[str, float] = {}
-        for cid, value in settings:
-            by_id.setdefault(cid, value)
-        values = " vs ".join(fmt(v, CATALOG[figure[2]][1]) for v in dict.fromkeys(by_id.values()))
-        return f"{' and '.join(by_id)} give {figure[0]} ({figure[1]}) different values: {values}."
-
     detail = f"{sentence(*found[0])} Change one of these decisions, then export."
     if len(found) > 1:
         detail += f" {len(found) - 1} more figure(s) have the same problem."

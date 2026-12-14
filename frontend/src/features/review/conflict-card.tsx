@@ -107,6 +107,7 @@ export function ConflictCard({
   onDraftChange,
   recentEvidence,
   allDecisions,
+  onClashesChange,
 }: {
   run: RunResult;
   conflict: Conflict;
@@ -124,6 +125,8 @@ export function ConflictCard({
   recentEvidence?: Evidence[];
   /** Every decision so far: the preview recomputes derived facts with them, like the export does. */
   allDecisions?: Decision[];
+  /** Conflict ids whose decisions the current choice disagrees with (empty when none, or when the card closes). */
+  onClashesChange?: (conflictIds: string[]) => void;
 }) {
   const { reducedMotion } = useMotionMode();
   const baseId = useId();
@@ -267,6 +270,14 @@ export function ConflictCard({
   const activePreview = draftSignature ? preview : null;
   const activePreviewLoading = Boolean(draftSignature) && previewLoading;
   const activePreviewError = draftSignature ? previewError : null;
+  const clashes = activePreview?.clashes ?? [];
+  const clashKey = [...new Set(clashes.flatMap((c) => c.conflict_ids))].join(",");
+
+  useEffect(() => {
+    if (!onClashesChange) return;
+    onClashesChange(clashKey ? clashKey.split(",") : []);
+    return () => onClashesChange([]);
+  }, [clashKey, onClashesChange]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -756,6 +767,21 @@ export function ConflictCard({
                     </Badge>
                   ) : null}
                 </div>
+
+                {clashes.length > 0 ? (
+                  <div
+                    role="alert"
+                    className="rounded-[8px] border border-redline/40 bg-redline-tint px-3 py-2.5 text-[12.5px] text-ink"
+                  >
+                    <p className="font-semibold text-redline">Decision conflict</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {clashes.map((c) => (
+                        <li key={`${c.doc}|${c.location}|${c.fact}`}>{c.message}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-1 text-graphite">Export stays blocked until one of these decisions changes.</p>
+                  </div>
+                ) : null}
 
                 <div className="flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
                   {replacedOptions.map((o) => (

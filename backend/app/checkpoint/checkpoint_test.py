@@ -286,3 +286,38 @@ def test_choosing_total_row_shares_flags_inconsistent_old_ratios_and_fixes_cap_t
     assert r.status_code == 200, r.json()
     fixes = {(f["doc"], f["location"]): f for f in r.json()["fix_list"] if f["conflict_id"] == shares["id"]}
     assert fixes[("cap_table.csv", total_row["location"])]["should_be"] == 12000000  # the TOTAL row says 12,100,000
+
+
+def test_duplicate_conflict_id_in_decisions_is_400():
+    run = _run()
+    decisions = decide_all(run)
+    mrr = _card(run, "mrr")
+    twice = decisions + [_entered(mrr["id"], 38900)]  # a second decision for a card decide_all already decided
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": twice})
+    assert r.status_code == 400, r.json()
+    assert_matches("/api/v1/exports", "post", r)
+    assert (r.json()["type"], r.json()["duplicates"]) == ("/problems/duplicate-decision", [mrr["id"]])
+    p = c.post("/api/v1/runs/preview", json={"run": run, "decision": _entered(_card(run, "revenue")["id"], 40000),
+                                             "decisions": twice})
+    assert p.status_code == 400, p.json()
+    assert_matches("/api/v1/runs/preview", "post", p)
+    assert p.json()["duplicates"] == [mrr["id"]]
+
+
+def test_preview_reports_clashes_against_earlier_decisions():
+    run = _run()
+    burn, runway = _card(run, "net_burn", "SAME_FACT_DIFF"), _card(run, "runway_months", "RUNWAY")
+    model_burn = next(o for o in burn["options"] if o["doc"] == "financial_model.csv")  # €60,000: 10.9 months
+    earlier = [_choice(burn, model_burn)]
+    deck_runway = next(o for o in runway["options"] if o["doc"] == "deck.md")  # 14 months
+    r = c.post("/api/v1/runs/preview", json={"run": run, "decision": _choice(runway, deck_runway),
+                                             "decisions": earlier})
+    assert r.status_code == 200, r.json()
+    assert_matches("/api/v1/runs/preview", "post", r)
+    clashes = r.json()["clashes"]
+    assert clashes and all(x["conflict_ids"] == [runway["id"], burn["id"]] for x in clashes)
+    assert clashes[0]["message"] == (f"{runway['id']} and {burn['id']} give deck.md (Slide 6) different values: "
+                                     "14.0 months vs 10.9 months.")
+    agreeing = next(o for o in runway["options"] if o["derived"])  # cash ÷ net burn = 10.9 months
+    r = c.post("/api/v1/runs/preview", json={"run": run, "decision": _choice(runway, agreeing), "decisions": earlier})
+    assert r.json()["clashes"] == []

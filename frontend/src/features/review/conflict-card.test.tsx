@@ -412,6 +412,36 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
     ]);
   });
 
+  it("warns in the impact preview when the choice disagrees with an earlier decision", async () => {
+    const user = userEvent.setup();
+    const onClashesChange = vi.fn();
+    const message = "C-06 and C-02 give deck.md (Slide 3) different values: €504,000 vs €435,600.";
+    vi.mocked(previewDecision).mockResolvedValueOnce({
+      resolved_value: 504000,
+      affected_facts: [],
+      documents_to_fix: [],
+      clashes: [{ conflict_ids: ["C-06", "C-02"], doc: "deck.md", location: "Slide 3", fact: "arr", message }],
+    });
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+          onClashesChange={onClashesChange}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getAllByRole("radio")[1]);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Decision conflict");
+    expect(alert).toHaveTextContent(message);
+    expect(onClashesChange).toHaveBeenLastCalledWith(["C-06", "C-02"]);
+  });
+
   it("rejects an impossible percentage with a specific message and never previews it", async () => {
     const user = userEvent.setup();
     const onDecide = vi.fn();
