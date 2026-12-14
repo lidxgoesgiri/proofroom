@@ -7,11 +7,13 @@ import pytest
 from app.platform.apperr import ProblemError
 from app.platform.config import MAX_UPLOAD_BYTES, RULES_VERSION
 from app.platform.llm.client import LLMUnavailable as LLMUnavailableError
+from app.platform.llm.router import Router
 from app.platform.signing import sign
 from app.run.ingest import parse_cap_table, parse_financial_model
 from app.testkit.app import client
 from app.testkit.contract import assert_matches
 from app.testkit.datarooms import decide_all, upload_files
+from app.testkit.fake_llm import FakeTransport
 
 c = client()
 MODEL_HEADER = "month,mrr_eur,revenue_eur,cash_eur,net_burn_eur,headcount,paying_customers\n"
@@ -148,14 +150,19 @@ def test_signature_covers_expiry():
 
 
 # BE-11 logs
-def test_log_line_has_stats_but_no_document_text_or_key(caplog):
+def test_log_line_has_stats_but_no_document_text_or_key(caplog, monkeypatch):
+    from app.run import handler
+
+    monkeypatch.setattr(handler, "Router", lambda s, **kw: Router(s, transport=FakeTransport(), **kw))  # offline
     with caplog.at_level(logging.INFO, logger="proofroom"):
-        c.post("/api/v1/runs", files=upload_files(), headers={"X-Groq-Key": "gsk_secret_value"})
+        c.post("/api/v1/runs", files=upload_files(),
+               headers={"X-Groq-Key": "gsk_secret_value", "X-OpenRouter-Key": "sk-or-secret-value"})
     lines = [json.loads(r.message) for r in caplog.records if r.message.startswith("{")]
     line = next(x for x in lines if x["route"] == "POST /api/v1/runs")
     want = {"request_id", "status", "duration_ms", "stage_ms", "mode", "fallback_path", "facts", "conflicts"}
     assert want <= set(line)
     assert "gsk_secret_value" not in caplog.text and "42k MRR" not in caplog.text and "Brindille" not in caplog.text
+    assert "sk-or-secret-value" not in caplog.text
 
 
 def test_byok_header_never_echoed():

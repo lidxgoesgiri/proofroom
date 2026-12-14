@@ -270,3 +270,26 @@ def test_duplicate_numeric_value_with_different_units_on_same_line_is_verified()
     v, why = verify(growth, {line.id: line})
     assert v is not None, why
     assert v.token.percent is True
+
+
+def test_router_fails_over_across_free_providers_when_both_keys_configured():
+    both = Settings(llm_provider="openrouter", openrouter_api_key="or-k", groq_api_key="gq-k")
+    limited = LLMUnavailable("429", 429, 60)
+    fake = FakeTransport(limited, limited, {"facts": [GOOD]}, {"facts": [UPD_GOOD]})
+    ex = service.extract(*lines(), Router(both, transport=fake, sleep=lambda s: None))
+    assert [(c["key"], c["model"]) for c in fake.calls[:3]] == [
+        ("or-k", OPENROUTER_MODELS[0]), ("or-k", OPENROUTER_MODELS[1]), ("gq-k", GROQ_MODELS[0])]
+    assert ex.mode == "llm" and not any(p.startswith("regex") for p in ex.fallback_path)
+
+
+def test_byok_openrouter_key_runs_first_and_never_poisons_shared_quota():
+    server = Settings(llm_provider="openrouter", openrouter_api_key="server")
+    limited = LLMUnavailable("429", 429, 60)
+    fake = FakeTransport(limited, limited, {"facts": [GOOD]}, {"facts": []})
+    ex = service.extract(*lines(), Router(server, byok_openrouter="user", transport=fake, sleep=lambda s: None))
+    assert [(c["key"], c["model"]) for c in fake.calls[:3]] == [
+        ("user", OPENROUTER_MODELS[0]), ("user", OPENROUTER_MODELS[1]), ("server", OPENROUTER_MODELS[0])]
+    assert ex.fallback_path[0].startswith("byok-or/")
+    other = FakeTransport({"facts": [GOOD]}, {"facts": []})
+    service.extract(*lines(), Router(server, byok_openrouter="someone-else", transport=other, sleep=lambda s: None))
+    assert (other.calls[0]["key"], other.calls[0]["model"]) == ("someone-else", OPENROUTER_MODELS[0])

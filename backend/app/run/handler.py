@@ -48,6 +48,7 @@ async def create_run(
     deck: UploadFile = File(...),
     updates: list[UploadFile] = File(default=[]),
     x_groq_key: str | None = Header(default=None),
+    x_openrouter_key: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
 ) -> RunResult:
     length = request.headers.get("content-length") or "0"
@@ -80,10 +81,11 @@ async def create_run(
     docs = Documents(cap_table=ingest.decode(await _read(cap_table, budget), "cap_table.csv"),
                      financial_model=ingest.decode(await _read(financial_model, budget), "financial_model.csv"),
                      deck=deck_text, deck_name=deck_name, updates=upd)
-    # The BYOK key is used for this request only: never logged, never stored, never put in a prompt.
+    # BYOK keys are used for this request only: never logged, never stored, never put in a prompt.
     # PDF parsing and the model calls block, so they run in a worker thread and other requests keep flowing.
     result = await run_in_threadpool(service.run, docs, settings,
-                                     Router(settings, byok=(x_groq_key or "").strip() or None),
+                                     Router(settings, byok=(x_groq_key or "").strip() or None,
+                                            byok_openrouter=(x_openrouter_key or "").strip() or None),
                                      extra_not_checked=notes)
     request.state.run_stats = result.usage
     request.state.run_counts = {"facts": len(result.facts), "conflicts": len(result.conflicts)}

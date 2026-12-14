@@ -19,8 +19,8 @@ from app.run.model import CATALOG, Fact, Source
 SYSTEM = (Path(__file__).parent / "prompt.md").read_text(encoding="utf-8").replace(
     "{glossary}", keywords.prompt_glossary())
 INPUT_BUDGET = 2500  # tokens per call, system prompt included
-OUTPUT_BUDGET = 1000  # tokens per call, reasoning included
-RUN_TOKEN_CAP = 7000  # hard cap per run, under Groq's 8,000 tokens per minute
+OUTPUT_BUDGET = 2000  # tokens per call, reasoning included: room for every fact of a full deck
+RUN_TOKEN_CAP = 7500  # hard cap per run, under Groq's 8,000 tokens per minute
 
 
 @dataclass

@@ -76,15 +76,23 @@ paths:
       - runs
       operationId: createRun
       summary: Read documents and list contradicting numbers
-      description: 'Two LLM calls at most (deck lines, latest update lines), each at most 2,500 input and 1,000
-        output tokens, 7,000 per run. Order: X-Groq-Key, primary model, backup model, regex; usage.fallback_path
-        records each step. An exhausted model quota is not an error: the run still returns 200. Rate limit: 6 runs
-        per 10 minutes per IP.'
+      description: 'Two LLM calls at most (deck lines, latest update lines), each at most 2,500 input and 2,000
+        output tokens, 7,500 per run. Order: X-Groq-Key, X-OpenRouter-Key, the primary provider''s free models, the
+        other free provider''s models when the server has keys for both, regex; usage.fallback_path records each
+        step. An exhausted model quota is not an error: the run still returns 200. Rate limit: 6 runs per 10 minutes
+        per IP.'
       parameters:
       - name: X-Groq-Key
         in: header
         required: false
         description: Optional Groq key for this request only. Never stored or logged.
+        schema:
+          type: string
+      - name: X-OpenRouter-Key
+        in: header
+        required: false
+        description: Optional OpenRouter key for this request only; only free models are called. Never stored or
+          logged.
         schema:
           type: string
       requestBody:
