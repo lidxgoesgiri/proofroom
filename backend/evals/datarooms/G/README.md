@@ -9,6 +9,8 @@ Its 15 contradictions cover all nine rules. The answer key (`expected.json`) com
 `cmd/eval_test.py` re-checks that the reading still gives exactly this key. One contradiction sits on a line with no
 unit and no fact keyword (the team slide), which the prefilter never sends to a model.
 
-Rules for this room: it was written after extractor 2.2.0 and measured with it before any extractor change. It is never
-used to tune `app/extract/prompt.md`, `keywords.py` or `regex.py`. `cmd/eval.py` reports it in every mode
-(`held_out_G`) and never gates the build on it.
+Rules for this room: it was written after extractor 2.2.0 and measured with it (regex, and the live free model three
+times, recorded) before any extractor change. It is never used to tune `app/extract/prompt.md`, `keywords.py` or
+`regex.py`. `cmd/eval.py` reports it in every mode (`held_out_G`) and never gates the build on it. Extractor 2.3.0
+changed the verifier and added a regex backstop after G's 2.2.0 results were known, so G is held out for 2.2.0 only;
+measuring the next extractor change fairly needs a new room.

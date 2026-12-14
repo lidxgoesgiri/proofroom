@@ -13,6 +13,7 @@ from app.run.model import CATALOG
 _QUOTES = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
 _MARKDOWN = re.compile(r"[*_`]")
 _SPACE_RUN = re.compile(r"\s+")
+SENTENCE_END = re.compile(r"[.;!?](?:\s|$)")  # a keyword never names a number in another sentence
 
 
 def norm(text: str) -> str:
@@ -58,6 +59,15 @@ class Verified:
     period: str | None
 
 
+def sentence_names(line: Line, t: Token, key: str) -> bool:
+    """The sentence of the line that holds the number names this fact and no other fact whose unit fits the number:
+    in "Cash: after paying the invoices, we closed at €745k" it names €745k; "MRR €55k and cash €633k" is ambiguous."""
+    ends = [m.end() for m in SENTENCE_END.finditer(line.text)]
+    start = max((e for e in ends if e <= t.start), default=0)
+    stop = min((e for e in ends if e > t.start), default=len(line.text))
+    return {f for _, _, f in keywords.spans(line.text[start:stop]) if kind_ok(CATALOG[f][0], t)} == {key}
+
+
 def _same(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
 
@@ -93,8 +103,10 @@ def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
     # 3. unit: percent, months, EUR or a plain count, as the fact requires
     if not kind_ok(CATALOG[c.key][0], token):
         return None, "unit does not fit the fact"
-    # 4. keyword: the quote or the slide title names the claimed fact; a table cell needs its own column to name it
-    context = column if column else line.title
-    if not (keywords.mentions(c.quote, c.key) or keywords.mentions(context, c.key)):
-        return None, "no keyword for this fact in quote or title"
+    # 4. keyword: the quote, its own sentence or the slide title names the claimed fact; a table cell needs its own
+    # column to name it
+    named = keywords.mentions(column, c.key) if column else (
+        keywords.mentions(line.title, c.key) or sentence_names(line, token, c.key))
+    if not (keywords.mentions(c.quote, c.key) or named):
+        return None, "no keyword for this fact in quote, sentence or title"
     return Verified(line, c.key, token, c.quote, c.period), ""

@@ -5,7 +5,7 @@ import re
 from bisect import bisect_left, bisect_right
 
 from app.extract import keywords
-from app.extract.quotes import kind_ok, with_column_unit
+from app.extract.quotes import SENTENCE_END, kind_ok, with_column_unit
 from app.extract.schema import Candidate
 from app.normalize.money import Token, find_tokens
 from app.normalize.period import find_months
@@ -18,7 +18,6 @@ PROJECTION_RE = re.compile(
     r"plan(?:s|ning|ned)? (?:to|for|on)|expect(?:s|ed|ing)? (?:to|that)|budget(?:s|ed)? for|"
     r"objectif|pr[ée]vision|pr[ée]voyons|visons|ambition|d'ici)\b", re.I)
 MAX_GAP = 40
-_SENTENCE_END = re.compile(r"[.;!?](?:\s|$)")  # a keyword never takes a number from another sentence
 MAX_CANDIDATES = 2000  # a real data room has a few hundred; more means junk input
 
 
@@ -76,7 +75,7 @@ def _line(line: Line) -> list[Candidate]:
             t = toks[ti]
             gap = t.start - ke if t.start >= ke else ks - t.end if t.end <= ks else 0
             between = text[ke:t.start] if t.start >= ke else text[t.end:ks] if t.end <= ks else ""
-            if 0 <= gap <= MAX_GAP and not _SENTENCE_END.search(between) and kind_ok(CATALOG[fact][0], t):
+            if 0 <= gap <= MAX_GAP and not SENTENCE_END.search(between) and kind_ok(CATALOG[fact][0], t):
                 pairs.append((gap, ki, ti))
     used_k, used_t = set(), set()
     out = []

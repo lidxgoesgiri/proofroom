@@ -1,5 +1,5 @@
 """AI reads: two LLM calls (deck lines, then the latest update lines) return candidate facts as strict JSON. Code
-verifies every candidate and converts values. Lines the model could not read go to the regex extractor."""
+verifies every candidate and converts values. Sent lines that gave no verified model fact go to the regex extractor."""
 
 import json
 import re
@@ -47,7 +47,6 @@ class Extraction:
 class Parsed:
     candidates: list[Candidate]
     invalid: int  # items that failed schema validation
-    cut: bool  # reply ended mid-JSON (output budget reached); complete items were kept
 
 
 def _salvage(content: str) -> dict:
@@ -63,11 +62,10 @@ def _salvage(content: str) -> dict:
 
 def parse(content: str) -> Parsed:
     text = re.sub(r"^```(?:json)?|```$", "", content.strip(), flags=re.M).strip()
-    cut = False
     try:
         data = json.loads(text)
     except ValueError:
-        data, cut = _salvage(text), True
+        data = _salvage(text)
     if not isinstance(data, dict) or not isinstance(data.get("facts"), list):
         raise ValueError("reply is not {\"facts\": [...]}")
     out, invalid = [], 0
@@ -76,7 +74,7 @@ def parse(content: str) -> Parsed:
             out.append(Candidate.model_validate(item))
         except ValidationError:
             invalid += 1
-    return Parsed(out, invalid, cut)
+    return Parsed(out, invalid)
 
 
 def _fact(v: Verified, by: str, seen: dict[str, int]) -> Fact:
@@ -145,9 +143,9 @@ def extract(deck: list[Line], updates: list[Line], router: Router) -> Extraction
         if skipped:
             ex.truncated = True
             ex.skipped += [line.id for line in skipped]
-        if reply.cut:  # the reply stopped early: regex reads the lines it never reached
-            router.path.append("regex:unread-lines")
-            col.take(regex.candidates([line for line in kept if line.id not in read]), "regex")
+        # backstop: regex reads every sent line without a verified model fact (passed over, cut off or rejected)
+        if col.take(regex.candidates([line for line in kept if line.id not in read]), "regex"):
+            router.path.append("regex:backstop")
     ex.mode = router.mode if llm_used else "regex"
     ex.model = router.model if llm_used else None
     ex.llm_calls, ex.input_tokens, ex.output_tokens = router.calls, router.input_tokens, router.output_tokens
