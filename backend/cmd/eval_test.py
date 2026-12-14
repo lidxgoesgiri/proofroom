@@ -23,3 +23,11 @@ def test_eval_can_fail_when_a_rule_is_switched_off():
     r = ev.evaluate(disabled=frozenset({"ARR_VS_MRR"}))
     assert not r["passed"]
     assert r["tuned"]["worst"]["recall_per_rule"]["ARR_VS_MRR"] == 0
+
+
+def test_held_out_room_f_is_reported_but_never_gates_the_build():
+    r = ev.evaluate(rooms=["A", "B", "C", "F"])
+    f = r["held_out_F"]
+    assert {"worst_recall", "mean_recall", "worst_critical_recall", "worst_precision"} <= set(f)
+    assert 0 <= f["worst_recall"] <= 1 and r["per_run"][0]["rooms"]["F"]["expected"]
+    assert r["passed"] == ev.evaluate(rooms=["A", "B", "C"])["passed"]

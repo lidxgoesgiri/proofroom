@@ -1,0 +1,44 @@
+{
+  "dataroom": "F (held-out, narrative, Vermeil SAS, Bordeaux, cellar and en primeur software for wine estates; model 2026-01..2026-11, cap table as of 2026-11-30 with BSA AIR money and no preferred shares)",
+  "conflicts": [
+    {"rule": "SAME_FACT_DIFF", "fact": "mrr", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "revenue", "as_of": "2026-11"},
+    {"rule": "SAME_FACT_DIFF", "fact": "cash", "as_of": "2026-09"},
+    {"rule": "SAME_FACT_DIFF", "fact": "cash", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "net_burn", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "paying_customers", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "founder_ownership", "as_of": null},
+    {"rule": "ARR_VS_MRR", "fact": "arr", "as_of": "2026-10"},
+    {"rule": "RUNWAY", "fact": "runway_months", "as_of": "2026-11"},
+    {"rule": "OWNERSHIP_SUM", "fact": "fully_diluted_shares", "as_of": "2026-11"},
+    {"rule": "OPTION_POOL", "fact": "option_pool", "as_of": null},
+    {"rule": "ROUND_TERMS", "fact": "round_size", "as_of": null},
+    {"rule": "REVENUE_VS_CUSTOMERS", "fact": "arpa", "as_of": "2026-10"},
+    {"rule": "GROWTH_IMPLIED", "fact": "growth_mom", "as_of": "2026-10"},
+    {"rule": "STALE_FACT", "fact": "arr", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "runway_months", "as_of": "2026-11"}
+  ],
+  "controls": [
+    "mrr 2026-01: deck slide 3 'up from €30k in January' = model 30000",
+    "mrr 2026-09/11: update 2026-09 €48.6k and update 2026-11 €54,900 = model (deck €55k is October)",
+    "mrr 2026-10: update 2026-10 'MRR de 51 800 €' = model 51800 (deck €55k is the conflict)",
+    "growth_mom 2026-09: update '+8% month over month' vs 48600/45000-1 = 8.0%",
+    "growth_mom 2026-10: update 'croissance mensuelle de 6,6 %' vs 51800/48600-1 = 6.58% (deck 11% is the conflict)",
+    "revenue 2026-09/10: update €50.5k and 53 900 € = model",
+    "paying_customers 2026-09/10: updates 123 and 130 = model (deck 126 is the conflict)",
+    "headcount 2026-09/10: update 15, deck '16 personnes', update '16 personnes' = model",
+    "cash 2026-10: deck €633k = model (update 690 k€ is the conflict)",
+    "net_burn 2026-09: update €64k = model; net_burn 2026-10: deck €66k = model (update 74 k€ is the conflict)",
+    "runway_months 2026-10: deck 9.6 months vs 633000/66000 = 9.6",
+    "arr 2026-11: update €660k vs 12 x 54900 = 658,800 (0.2%)",
+    "round_size: cap table latest BSA AIR rows (2026-11-30) 600,000 + 150,000 = 750,000; the 2025 angels row is an earlier round"
+  ],
+  "traps": [
+    "deck slide 8 'D'ici fin 2027, nous visons 1 M€ d'ARR et une équipe de 30 personnes' is a target, not a fact",
+    "update 2026-11 'about 6% up on October' names no growth keyword, so no verifiable growth fact",
+    "update 2026-10 cash line also announces a plan ('nous prévoyons de boucler'): the actual 690 k€ must still be read",
+    "update 2026-09 cash line: the keyword and the number are 90 characters apart",
+    "deck slides 3 and 4: MRR and paying customers are named only in the slide title ('recurring monthly billing', 'comptes actifs')",
+    "three BSA AIR rows with money and 0 shares: listed under Not checked, never a fact"
+  ]
+}

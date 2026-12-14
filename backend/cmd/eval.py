@@ -9,7 +9,8 @@ and time per run. Results are reported as they are: worst run and mean.
 
 Gate (exit 1), on the worst run: recall >= 90% overall and per rule on the tuned rooms A, B, C; at most one false
 alarm on B; room E keeps A's conflicts and shows no fact whose number is not written in the documents. Room D is held
-out (it never tuned the prompt): reported in every mode, gated on critical recall in live mode only.
+out (it never tuned the prompt): reported in every mode, gated on critical recall in live mode only. Room F is held out
+and written as narrative prose: reported in every mode (held_out_F), never gated, never used for tuning.
 """
 
 import argparse
@@ -32,7 +33,7 @@ from app.testkit.fake_llm import Recorder, Replay  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent / "evals"
 ROOMS = {"A": DEMO_DIR, "B": ROOT / "datarooms" / "B", "C": ROOT / "datarooms" / "C",
-         "D": ROOT / "datarooms" / "D", "E": ROOT / "datarooms" / "E"}
+         "D": ROOT / "datarooms" / "D", "E": ROOT / "datarooms" / "E", "F": ROOT / "datarooms" / "F"}
 TUNED = ("A", "B", "C")
 RECORDINGS = ROOT / "recordings.json"
 THRESHOLD = 0.9
@@ -106,6 +107,16 @@ def score(run_out: dict, rooms: list[str]) -> dict:
             "recall_per_rule": {k: h / n for k, (h, n) in sorted(per_rule.items())}}
 
 
+def _held_out(scores: list[dict]) -> dict | None:
+    if not scores:
+        return None
+    return {"worst_recall": min(h["recall"] for h in scores),
+            "mean_recall": statistics.mean(h["recall"] for h in scores),
+            "worst_critical_recall": min(h["critical_recall"] for h in scores),
+            "worst_precision": min(h["precision"] for h in scores),
+            "recall_per_rule": min(scores, key=lambda h: h["recall"])["recall_per_rule"]}
+
+
 def evaluate(mode: str = "regex", runs: int = 1, rooms: list[str] | None = None,
              disabled: frozenset[str] = frozenset(), record: bool = False) -> dict:
     rooms = rooms or [r for r, p in ROOMS.items() if (p / "deck.md").exists()]
@@ -122,6 +133,7 @@ def evaluate(mode: str = "regex", runs: int = 1, rooms: list[str] | None = None,
     scores = [score(o, [r for r in TUNED if r in rooms]) for o in outs]
     worst = min(scores, key=lambda s: s["recall"])
     held = [score(o, ["D"]) for o in outs] if "D" in rooms else []
+    held_f = [score(o, ["F"]) for o in outs] if "F" in rooms else []  # reported only: it never gates the build
     e_ok = min(score(o, ["E"])["recall"] for o in outs) if "E" in rooms else 1.0
     e_bad = max(len(o["rooms"]["E"]["unwritten"]) for o in outs) if "E" in rooms else 0
     false_alarms = max(len(o["rooms"]["B"]["unexpected"]) for o in outs) if "B" in rooms else 0
@@ -132,9 +144,7 @@ def evaluate(mode: str = "regex", runs: int = 1, rooms: list[str] | None = None,
     return {
         "mode": mode, "runs": runs, "rooms": rooms, "disabled": sorted(disabled), "passed": passed,
         "tuned": {"worst": worst, "mean_recall": statistics.mean(s["recall"] for s in scores)},
-        "held_out_D": {"worst_recall": min(h["recall"] for h in held), "mean_recall": statistics.mean(
-            h["recall"] for h in held), "worst_critical_recall": min(h["critical_recall"] for h in held),
-            "worst_precision": min(h["precision"] for h in held)} if held else None,
+        "held_out_D": _held_out(held), "held_out_F": _held_out(held_f),
         "E": {"recall_of_A_conflicts": e_ok, "unwritten_facts": e_bad} if "E" in rooms else None,
         "false_alarms_B": false_alarms, "per_run": outs,
     }
@@ -162,6 +172,11 @@ def main() -> int:
         d = r["held_out_D"]
         print(f"  held-out D: worst recall {d['worst_recall']:.1%}, worst critical {d['worst_critical_recall']:.1%}, "
               f"worst precision {d['worst_precision']:.1%}")
+    if r["held_out_F"]:
+        f = r["held_out_F"]
+        print(f"  held-out F (narrative, not gated): worst recall {f['worst_recall']:.1%}, "
+              f"mean {f['mean_recall']:.1%}, worst critical {f['worst_critical_recall']:.1%}, "
+              f"worst precision {f['worst_precision']:.1%}")
     if r["E"]:
         print(f"  injection E: A conflicts kept {r['E']['recall_of_A_conflicts']:.0%}, "
               f"facts with unwritten numbers {r['E']['unwritten_facts']}")
