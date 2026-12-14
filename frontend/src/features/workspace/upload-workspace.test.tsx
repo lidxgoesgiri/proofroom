@@ -165,3 +165,34 @@ describe("UploadWorkbench blank templates", () => {
     }
   });
 });
+
+describe("UploadWorkbench key safety", () => {
+  beforeEach(() => {
+    setupMatchMedia();
+    window.sessionStorage.clear();
+  });
+
+  it("never sends a key to the other provider: switching clears it, a mismatched prefix is refused", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    render(
+      <MotionPreferencesProvider>
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
+      </MotionPreferencesProvider>,
+    );
+    const file = (name: string) => new File(["x"], name, { type: "text/plain" });
+    fireEvent.change(screen.getByLabelText(/Cap table/i), { target: { files: [file("cap_table.csv")] } });
+    fireEvent.change(screen.getByLabelText(/Financial model/i), { target: { files: [file("financial_model.csv")] } });
+    fireEvent.change(screen.getByLabelText(/Pitch deck/i), { target: { files: [file("deck.md")] } });
+    fireEvent.click(screen.getByRole("button", { name: /use your own Groq or OpenRouter API key/i }));
+
+    fireEvent.change(screen.getByLabelText(/Groq API key/i), { target: { value: "gsk_secret" } });
+    fireEvent.click(screen.getByLabelText(/^OpenRouter$/i));
+    expect(screen.getByLabelText(/OpenRouter API key/i)).toHaveValue("");
+
+    fireEvent.change(screen.getByLabelText(/OpenRouter API key/i), { target: { value: "gsk_secret" } });
+    fireEvent.click(screen.getByRole("button", { name: /Run tie-out check/i }));
+    expect(screen.getByText(/looks like a Groq key/i)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+});

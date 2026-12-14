@@ -139,6 +139,7 @@ export function UploadWorkbench({
   const [dragSlot, setDragSlot] = useState<string | null>(null);
   const [byokProvider, setByokProvider] = useState<"groq" | "openrouter">("groq");
   const [byokKey, setByokKey] = useState("");
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverProblem, setServerProblem] = useState<Problem | null>(null);
@@ -262,6 +263,18 @@ export function UploadWorkbench({
       setSlotErrors(nextErrors);
       const firstKey = Object.keys(nextErrors)[0];
       inputRefs.current[firstKey]?.focus();
+      return;
+    }
+    // A key pasted under the wrong provider would be sent to the other company: refuse it before any request.
+    const key = byokKey.trim();
+    if (byokProvider === "openrouter" && key.startsWith("gsk_")) {
+      setShowKeyInput(true);
+      setKeyError("This looks like a Groq key (gsk_…). Choose Groq, or paste an OpenRouter key.");
+      return;
+    }
+    if (byokProvider === "groq" && key.startsWith("sk-or-")) {
+      setShowKeyInput(true);
+      setKeyError("This looks like an OpenRouter key (sk-or-…). Choose OpenRouter, or paste a Groq key.");
       return;
     }
     if (!confirmNewRun()) return;
@@ -578,7 +591,11 @@ export function UploadWorkbench({
                             name="byok_provider"
                             value={provider}
                             checked={byokProvider === provider}
-                            onChange={() => setByokProvider(provider)}
+                            onChange={() => {
+                              setByokProvider(provider);
+                              setByokKey(""); // a key never follows the radio to the other provider
+                              setKeyError(null);
+                            }}
                             className="h-4 w-4 accent-ink"
                           />
                           {provider === "groq" ? "Groq" : "OpenRouter"}
@@ -600,10 +617,20 @@ export function UploadWorkbench({
                       autoComplete="off"
                       spellCheck={false}
                       value={byokKey}
-                      onChange={(e) => setByokKey(e.target.value)}
+                      onChange={(e) => {
+                        setByokKey(e.target.value);
+                        setKeyError(null);
+                      }}
+                      aria-invalid={keyError ? "true" : undefined}
+                      aria-describedby={keyError ? `${groqInputId}-error` : undefined}
                       placeholder={byokProvider === "groq" ? "gsk_…" : "sk-or-…"}
                       className="w-full min-h-[42px] rounded-[10px] border border-rule-strong bg-sheet px-3.5 py-2 text-[16px] text-ink placeholder:text-muted sm:text-[14.5px]"
                     />
+                    {keyError ? (
+                      <p id={`${groqInputId}-error`} role="alert" className="text-[13px] font-medium text-redline">
+                        {keyError}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
