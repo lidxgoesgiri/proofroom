@@ -19,9 +19,13 @@ which value is right: the answer lives in the founder's books and legal document
 3. **Evidence required.** Name the proving document (for example "Stripe export, Oct 2026") and its kind (bank,
    accounting, legal, contract, other). Evidence is listed under "Attach to the data room".
 4. **Impact preview.** Before confirming, code recomputes ARR, runway, growth, ARPA or ownership with the chosen
-   value and lists the documents to fix.
-5. **Critical vs warning.** Critical conflicts must be decided. Warnings may be deferred with a written reason.
-6. **Gate on the server.** `POST /exports` returns HTTP 422 with the open conflict ids. The run payload is
+   value, using the founder's other decisions as inputs exactly as the export does, and lists the documents to fix.
+   Consistent decisions (cash €400k and burn €40k) never block each other; contradictory ones are named at export.
+5. **Faster, not pre-filled.** Evidence the founder already typed in this run appears as one-click chips; nothing is
+   filled in until they click. Decimal commas ("8,5") and thousands spaces ("42 000") are read as written. Alt+←/→
+   moves between cards and Ctrl+Enter decides the open one.
+6. **Critical vs warning.** Critical conflicts must be decided. Warnings may be deferred with a written reason.
+7. **Gate on the server.** `POST /exports` returns HTTP 422 with the open conflict ids. The run payload is
    HMAC-signed and the server recomputes the conflicts, so the lock cannot be bypassed by editing the payload.
-7. **Decision log.** Each decision records value, evidence, reason and time, and is exported as JSON.
-8. **No external action.** Proofroom never edits source documents or contacts investors.
+8. **Decision log.** Each decision records value, evidence, reason and time, and is exported as JSON.
+9. **No external action.** Proofroom never edits source documents or contacts investors.

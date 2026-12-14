@@ -9,7 +9,7 @@ contradiction has a decision.
 
 | Step | Done by | What the founder decides |
 | --- | --- | --- |
-| Read numbers from deck and updates | LLM (Groq free plan or OpenRouter free models), regex fallback | — |
+| Read numbers from deck and updates | LLM (Groq free plan or OpenRouter free models, failing over to each other), regex fallback | — |
 | Read cap table and financial model | Code (CSV) | — |
 | Normalize units, match documents, recompute derived numbers | Code (9 deterministic rules) | — |
 | Set the correct number | — | Value, definition and evidence |
@@ -23,14 +23,16 @@ Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agent
   the demo files with the free model again (about 20 seconds).
 - API: <https://proofroom-api.vercel.app/api/v1/health>. The contract is [`api/openapi.yaml`](api/openapi.yaml).
 
-Live runs are limited to 6 per 10 minutes per IP. The free OpenRouter models allow 50 requests a day (2 per run);
-once they are used up, extraction falls back to regex and the review screen says so.
+Live runs are limited to 6 per 10 minutes per IP. The free OpenRouter models allow 50 requests a day (2 per run).
+When the server has a Groq key too, Groq's free models take over at that limit (and the other way round); only when
+every free model is unavailable does extraction fall back to regex, and the review screen says so. A founder can
+also bring their own Groq or OpenRouter key for one run; it is never stored or logged.
 
 ## Status
 
 | Part | State |
 | --- | --- |
-| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set |
+| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of six data rooms (two held out) |
 | Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), checkpoint review (`/review`), export report (`/report`), Vitest + Playwright e2e |
 | API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
 | CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval, frontend typecheck/lint/test/build |
@@ -56,11 +58,15 @@ flowchart LR
     G -- yes --> RP[fact sheet, readiness report, fix list, decision log]
   end
   X -- deck + updates text only --> GQ[Groq free plan: gpt-oss-20b, backup qwen3.8-27b]
-  X -. LLM_PROVIDER=openrouter .-> OR[OpenRouter free models: nemotron-3.5-super-vl, backup gemma-4-31b-it]
+  X -. LLM_PROVIDER=openrouter, or failover .-> OR[OpenRouter free models: nemotron-3.5-super-vl, backup gemma-4-31b-it]
   X -. local mode .-> OL[Ollama gpt-oss-20b]
   S -- signed RunResult --> B
   B -- run + decisions --> E
 ```
+
+Evaluation ([docs/eval.md](docs/eval.md)): on the demo, clean and French-format rooms the free model finds every
+planted contradiction with no false alarm. On a held-out room written as narrative prose it finds 10 of 16 and regex
+alone 8 of 16, still with no false alarm: verification drops any figure it cannot trace to a verbatim quote.
 
 Only the extract module calls an LLM, and it only sends deck and update text. Cap table and financial model never
 leave the backend. There is no database and no file storage: the browser keeps the signed run result, and the

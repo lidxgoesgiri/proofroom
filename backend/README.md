@@ -23,8 +23,8 @@ Load a local `.env` with `uv run --env-file .env <command>`.
 | --- | --- |
 | `GET /api/v1/health` | Status, extraction mode, rules version, each model step `ok` or `limited` with its reset time |
 | `GET /api/v1/demo` | `{files, recorded_run}`: the demo data room and a recorded model run of it, signed at request time |
-| `POST /api/v1/runs` | Multipart `cap_table`, `financial_model`, `deck`, `updates[]`; optional `X-Groq-Key` |
-| `POST /api/v1/runs/preview` | `{run, decision}` → recomputed derived facts and documents to fix |
+| `POST /api/v1/runs` | Multipart `cap_table`, `financial_model`, `deck`, `updates[]`; optional `X-Groq-Key` or `X-OpenRouter-Key` |
+| `POST /api/v1/runs/preview` | `{run, decision, decisions[]}` → recomputed derived facts and documents to fix; the other decisions replace model inputs, as at export |
 | `POST /api/v1/exports` | `{run, decisions[]}` → 422 until the checkpoint passes, then the reports |
 
 `GET /demo` and `GET /health` are not rate limited; `POST /runs` allows 6 runs per 10 minutes per IP (best effort,
@@ -50,9 +50,9 @@ A model at its quota is not an error: the run moves to the next step and still r
 
 | File | Columns or structure |
 | --- | --- |
-| `cap_table.csv` | `holder, holder_type, security, shares, invested_eur, as_of`; security is common, preferred, BSA AIR, SAFE or option; an optional `TOTAL` row is checked against the sum; up to 500 rows |
+| `cap_table.csv` | `holder, holder_type, security, shares, invested_eur, as_of`; security is common, preferred, BSA AIR, SAFE, option or BSPCE; the round is the latest preferred rows, or the latest BSA AIR / SAFE money when there are none; BSA AIR / SAFE money with 0 shares is listed under *Not checked*; an optional `TOTAL` row is checked against the sum; up to 500 rows |
 | `financial_model.csv` | `month, mrr_eur, revenue_eur, cash_eur, net_burn_eur, headcount, paying_customers`, one row per month, up to 120 rows |
-| `deck.md` | One `## Slide N` heading per slide, up to 40 slides (or a text PDF; pages without text go to *Not checked*) |
+| `deck.md` | One `## Slide N` heading per slide, up to 40 slides (or a text PDF: one slide per page, a short label line above its value is read as one line, pages without text go to *Not checked*) |
 | `updates/YYYY-MM.md` | One Markdown file per month, up to 12; only the three latest are read, older ones go to *Not checked* |
 
 CSVs exported by French Excel work as they are: UTF-8 with or without BOM or Windows-1252, `,` `;` or tab as
@@ -65,8 +65,8 @@ delimiter (sniffed), decimal commas in `;` files, thousands spaces, and months l
 | --- | --- | --- |
 | Ingest | `run/ingest.py` | CSVs are parsed by code; each CSV fact cites its cell (`financial_model.csv!B11`). HTML comments and tags are stripped from Markdown; every line gets a stable id (`deck:s3:l2`, `update:2026-11:l5`); table rows are separate lines. |
 | Prefilter | `extract/prefilter.py` | Only lines with a number plus a currency, percent, scale or fact keyword are sent. |
-| AI reads | `extract/service.py` | Two calls: deck lines, then the latest update lines. Each call stays within 2,500 input and 1,000 output tokens, 7,000 per run; lines with fact keywords are kept first when a call is over budget (`usage.truncated`, skipped ids under *Not checked*). Strict JSON schema with an enum of fact keys, re-validated with Pydantic. Document text sits in a delimited data block the prompt tells the model to treat as untrusted. |
-| Fallback | `platform/llm/router.py` | BYOK Groq key with the primary then the backup model, server key with the primary model, server key with the backup model, then regex. A BYOK 429 never marks a shared model as limited. Invalid JSON or a 400 is retried once on the same model; a 429 waits only when `retry-after` is 5 s or less. Quota headers mark a step `limited` until reset. Every step is recorded in `usage.fallback_path`. |
+| AI reads | `extract/service.py` | Two calls: deck lines, then the latest update lines. Each call stays within 2,500 input and 2,000 output tokens, 7,500 per run; lines with fact keywords are kept first when a call is over budget (`usage.truncated`, skipped ids under *Not checked*). Strict JSON schema with an enum of fact keys, re-validated with Pydantic. Document text sits in a delimited data block the prompt tells the model to treat as untrusted. |
+| Fallback | `platform/llm/router.py` | The user's key first (`X-Groq-Key`: both Groq models; `X-OpenRouter-Key`: both free OpenRouter models), then the primary provider's server key (primary, then backup model), then the other free provider's models when the server has keys for both, then regex. A BYOK 429 never marks a shared model as limited. Invalid JSON or a 400 is retried once on the same model; a 429 waits only when `retry-after` is 5 s or less. Quota headers mark a step `limited` until reset. Every step is recorded in `usage.fallback_path`. |
 | Verify | `extract/quotes.py` | Four checks for LLM and regex candidates alike: the quote is in its line (after NFKC, French spaces, Markdown, quotes and case are normalized on both sides), `value_text` is one of the numbers in the quote, the unit fits the fact, and the quote or slide title names the fact. Failures are counted in `usage.rejected_facts` and never shown. |
 | Normalize | `normalize/` | €, k/M/Mio, French formats, per-year vs per-month, English and French months. |
 | Code checks | `reconcile/` | Nine deterministic rules (below). |
