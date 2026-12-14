@@ -15,6 +15,7 @@ GROQ_URL = "https://api.groq.com/openai/v1"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 MAX_WAIT_S = 5.0  # a 429 with a longer retry-after moves straight to the next step
 CALL_TOKENS = 4500  # one call at most: 2,500 in + 2,000 out
+MIN_OUTPUT = 600  # a reply budget below this cannot hold a useful list of facts: regex reads the lines instead
 
 # shortcut: per-instance memory of steps at their limit (step label -> epoch when usable again; BYOK and server
 # keys have separate quotas, so the label, not the model, is the key); best effort on
@@ -111,11 +112,13 @@ class Router:
                 self.path.append(f"{step.label}:limited")
                 continue
             for attempt in (1, 2):
-                if token_cap is not None and self.tokens + input_est + max_tokens > token_cap:
-                    self.path.append("budget")  # retries never push a run past its token cap
+                # the reply gets what the run cap leaves, so a second call or a retry never pushes past it
+                budget = max_tokens if token_cap is None else min(max_tokens, token_cap - self.tokens - input_est)
+                if budget < min(MIN_OUTPUT, max_tokens):
+                    self.path.append("budget")
                     raise LLMUnavailable("token budget reached")
                 try:
-                    out = self.transport(step.url, step.key, step.model, messages, max_tokens, response_format)
+                    out = self.transport(step.url, step.key, step.model, messages, budget, response_format)
                 except LLMUnavailable as e:
                     if e.status == 429:
                         wait = e.retry_after

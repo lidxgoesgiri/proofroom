@@ -204,9 +204,9 @@ def test_input_over_budget_is_truncated_keyword_lines_first():
 
 
 def test_run_never_exceeds_the_token_cap():
-    big = ({"facts": []}, 5000, 1000)
+    big = ({"facts": []}, 6500, 500)  # leaves less than a useful reply for the second call
     ex = service.extract(*lines(), groq(FakeTransport(big, big)))
-    assert ex.tokens <= 6000 and "budget:regex" in ex.fallback_path
+    assert ex.tokens <= 7000 and "budget:regex" in ex.fallback_path
 
 
 def test_cut_reply_keeps_complete_items_and_regex_reads_the_rest():
@@ -293,3 +293,20 @@ def test_byok_openrouter_key_runs_first_and_never_poisons_shared_quota():
     other = FakeTransport({"facts": [GOOD]}, {"facts": []})
     service.extract(*lines(), Router(server, byok_openrouter="someone-else", transport=other, sleep=lambda s: None))
     assert (other.calls[0]["key"], other.calls[0]["model"]) == ("someone-else", OPENROUTER_MODELS[0])
+
+
+def test_second_call_uses_the_tokens_left_instead_of_falling_back_to_regex():
+    fake = FakeTransport(({"facts": [GOOD]}, 5000, 800), {"facts": [UPD_GOOD]})
+    ex = service.extract(*lines(), groq(fake))
+    assert "budget:regex" not in ex.fallback_path and len(fake.calls) == 2
+    assert 600 <= fake.calls[1]["max_tokens"] < service.OUTPUT_BUDGET
+    assert {f.fact: f.extracted_by for f in ex.facts}["mrr"].startswith("llm:")
+
+
+def test_json_retry_fits_in_the_tokens_left():
+    fake = FakeTransport(("not json", 2500, 1000), {"facts": [GOOD]})
+    router = groq(fake)
+    reply = router.complete([{"role": "user", "content": "x"}], service.OUTPUT_BUDGET, {}, service.parse,
+                            input_est=2400, token_cap=service.RUN_TOKEN_CAP)
+    assert [c.key for c in reply.candidates] == ["arr"]
+    assert fake.calls[1]["max_tokens"] == service.RUN_TOKEN_CAP - 3500 - 2400
