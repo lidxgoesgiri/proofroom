@@ -41,6 +41,9 @@ import { ConflictCard, type CardDraft } from "@/features/review/conflict-card";
 import { ExportGate } from "@/features/review/export-gate";
 import { FactsLedger } from "@/features/review/facts-ledger";
 import { reviewShortcut } from "@/features/review/shortcuts";
+import { HonestWaitingPanel } from "@/features/workspace/waiting-panel";
+
+const DEMO_FILES = ["deck.md", "cap_table.csv", "financial_model.csv", "updates/2026-09..11.md"];
 
 type FilterTab = "all" | "critical" | "warning" | "open" | "decided";
 
@@ -61,6 +64,7 @@ export function ReviewWorkspace() {
   const [viewMode, setViewMode] = useState<"decide" | "check">("decide");
   const [exporting, setExporting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [liveRunning, setLiveRunning] = useState(false); // "Run live" waits ~20 s on the model: show it honestly
   const [demoError, setDemoError] = useState<string | null>(null);
   const [gateProblem, setGateProblem] = useState<Problem | CheckpointProblem | null>(
     null,
@@ -292,6 +296,7 @@ export function ReviewWorkspace() {
     setDemoError(null);
     setGateProblem(null);
     setDemoLoading(true);
+    setLiveRunning(live);
     try {
       const demoRun = live ? await runDemoDataRoom() : await loadRecordedDemo();
       saveRun(demoRun);
@@ -304,6 +309,7 @@ export function ReviewWorkspace() {
       );
     } finally {
       setDemoLoading(false);
+      setLiveRunning(false);
     }
   };
 
@@ -457,7 +463,10 @@ export function ReviewWorkspace() {
                 </div>
               </div>
 
+              {liveRunning ? <HonestWaitingPanel fileNames={DEMO_FILES} /> : null}
+
               {/* Full-Width Compact Export Gate Command Bar */}
+              {liveRunning ? null : (
               <ExportGate
                 criticalTotal={criticalConflicts.length}
                 criticalLeft={criticalLeft}
@@ -467,8 +476,9 @@ export function ReviewWorkspace() {
                 gateProblem={gateProblem}
                 onExport={handleExport}
               />
+              )}
 
-              {viewMode === "check" ? (
+              {liveRunning ? null : viewMode === "check" ? (
                 <FactsLedger facts={run.facts} />
               ) : run.conflicts.length === 0 ? (
                 <section className="workpaper-sheet p-7 space-y-2">

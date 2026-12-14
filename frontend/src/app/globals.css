@@ -542,9 +542,21 @@ html[data-motion="reduced"] .pr-scan-bar {
     --color-sheet-raised: #f4f3ef;
     --color-ink: #141413;
     --color-graphite: #55534d;
+    --color-muted: #55534d; /* the dark theme's muted grey fades on white paper */
     --color-tick: #157a4f;
     --color-redline: #c2303a;
     --color-rule: #e2dfd7;
+  }
+
+  tr,
+  li {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
   }
 
   body {

@@ -73,6 +73,7 @@ export async function createRunFromFiles(params: {
   deck: File;
   updates: File[];
   groqKey?: string;
+  openRouterKey?: string;
 }): Promise<RunResult> {
   const form = new FormData();
   form.append("cap_table", params.capTable, params.capTable.name);
@@ -85,6 +86,9 @@ export async function createRunFromFiles(params: {
   const headers: Record<string, string> = {};
   if (params.groqKey && params.groqKey.trim()) {
     headers["X-Groq-Key"] = params.groqKey.trim();
+  }
+  if (params.openRouterKey && params.openRouterKey.trim()) {
+    headers["X-OpenRouter-Key"] = params.openRouterKey.trim();
   }
 
   const res = await fetch("/api/v1/runs", {
