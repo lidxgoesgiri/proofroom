@@ -65,8 +65,20 @@ build time. The build before this change and the build after it were audited in 
 | `/report` | 100 → 100 | 2 ms → 9 ms |
 
 These are `next start` figures on a laptop. On Vercel the pages are no longer served from the CDN cache: each
-page request runs the proxy and a server render, so the response time there includes a function invocation and
-has not been measured yet.
+page request runs the proxy and a server render in the function region (`iad1`). Measured through Vercel's `sin1`
+edge on December 15, alternating requests to production (static) and the preview deployment of this change:
+
+| Route | Time to first byte, production → preview (median of 10 warm requests) | First request, production → preview |
+| --- | ---: | ---: |
+| `/` (Landing) | 124 ms → 636 ms | 122 ms → 934 ms |
+| `/workspace` | 126 ms → 623 ms | 453 ms → 895 ms |
+| `/review` | 120 ms → 629 ms | 454 ms → 635 ms |
+| `/report` | 123 ms → 620 ms | 425 ms → 895 ms |
+
+Lighthouse still scores 99–100 on both deployments: its simulation estimates the server response at about 30 ms and
+does not carry the slower document over, so the table above is the measure that counts. Visitors near `iad1` wait
+less than this; that was not measured. The nonce stays: removing `'unsafe-inline'` from `script-src` is worth the
+extra half second through a distant edge.
 
 ## Notes
 
