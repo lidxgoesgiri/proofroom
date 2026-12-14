@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.extract import service as extract
 from app.normalize.money import find_tokens
+from app.platform.apperr import ProblemError
 from app.platform.config import EXTRACTOR_VERSION, RULES_VERSION, RUN_TTL_HOURS, Settings
 from app.platform.llm.router import Router
 from app.platform.signing import sign
@@ -50,8 +51,14 @@ def finish(facts: list[Fact], usage: Usage, not_checked: list[str], settings: Se
 def run(docs: Documents, settings: Settings, router: Router | None = None,
         disabled: frozenset[str] = frozenset(), extra_not_checked: list[str] | None = None) -> RunResult:
     started = time.perf_counter()
-    csv_facts = ingest.parse_financial_model(docs.financial_model) + ingest.parse_cap_table(docs.cap_table)
-    deck, upd, notes = lines(docs)
+    csv_facts, errors = ingest.collect_csv_facts(docs.financial_model, docs.cap_table)
+    deck, upd, notes = [], [], []
+    try:
+        deck, upd, notes = lines(docs)
+    except ProblemError as e:  # too many slides or updates: reported together with the CSV problems
+        errors += e.extra.get("errors", [])
+    if errors:
+        raise ingest.upload_error(errors)
     foreign = [x for x in deck + upd if any(t.foreign for t in find_tokens(x.text))]
     notes += [f"{x.doc} {x.location} (amounts in $, £, USD, GBP or CHF are not read)" for x in foreign[:10]]
     t_extract = time.perf_counter()

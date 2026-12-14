@@ -51,6 +51,16 @@ def schema_error(file: str, errors: list[dict]) -> ProblemError:
                         f"{file} has {len(errors)} problem(s). Download the template and compare.", errors=errors)
 
 
+def upload_error(errors: list[dict]) -> ProblemError:
+    """Every problem of one upload in one answer, so the founder fixes all files in one pass."""
+    files = list(dict.fromkeys(e["file"] for e in errors))
+    if len(files) == 1:
+        return schema_error(files[0], errors)
+    return ProblemError(400, "file-schema-invalid", "Some rows don't match the template",
+                        f"{len(errors)} problem(s) across {len(files)} files. Download the template and compare.",
+                        errors=errors)
+
+
 def decode(data: bytes, name: str) -> str:
     """UTF-8 (with or without BOM) first, then Windows-1252, which French Excel still writes."""
     for enc in ("utf-8-sig", "cp1252"):
@@ -71,22 +81,24 @@ def _delimiter(text: str) -> str:
         return max(",;\t", key=first.count)
 
 
-def _rows(text: str, file: str, columns: list[str], limit: int) -> tuple[list[tuple[int, dict]], list[str], str]:
+def _rows(text: str, file: str, columns: list[str],
+          limit: int) -> tuple[list[tuple[int, dict]], list[str], str, list[dict]]:
+    """(rows, header, delimiter, errors). A file that is empty, misses a column or is too long has no rows to read."""
     text = text.replace("\ufeff", "").strip()
     if not text:
-        raise schema_error(file, [{"file": file, "row": 1, "column": None, "problem": "File is empty"}])
+        return [], [], ",", [{"file": file, "row": 1, "column": None, "problem": "File is empty"}]
     delim = _delimiter(text)
     reader = csv.reader(io.StringIO(text), delimiter=delim)
     header = [h.strip() for h in next(reader)]
     missing = [c for c in columns if c not in header]
     if missing:
-        raise schema_error(file, [{"file": file, "row": 1, "column": c, "problem": "Missing column"} for c in missing])
+        return [], header, delim, [{"file": file, "row": 1, "column": c, "problem": "Missing column"} for c in missing]
     rows = [(i, {h: (v or "").strip() for h, v in zip(header, raw, strict=False)})
             for i, raw in enumerate(reader, start=2) if any(c.strip() for c in raw)]
     if len(rows) > limit:
-        raise schema_error(file, [{"file": file, "row": limit + 2, "column": None,
-                                   "problem": f"More than {limit} rows"}])
-    return rows, header, delim
+        return [], header, delim, [{"file": file, "row": limit + 2, "column": None,
+                                    "problem": f"More than {limit} rows"}]
+    return rows, header, delim, []
 
 
 def _number(raw: str, decimal_comma: bool, file: str, row: int, column: str, errors: list[dict]) -> float | None:
@@ -118,9 +130,9 @@ def _fact(doc: str, anchor: str, key: str, value: float, as_of: str | None, loca
                 as_of=as_of, source=Source(doc=doc, location=location, quote=quote), extracted_by="code:csv")
 
 
-def parse_financial_model(text: str, file: str = "financial_model.csv") -> list[Fact]:
-    rows, header, delim = _rows(text, file, MODEL_COLUMNS, MAX_MODEL_ROWS)
-    errors: list[dict] = []
+def _parse_financial_model_errors(text: str, file: str) -> tuple[list[Fact], list[dict]]:
+    """(facts, errors). A row with a bad month still has its amounts checked, so one upload lists every problem."""
+    rows, header, delim, errors = _rows(text, file, MODEL_COLUMNS, MAX_MODEL_ROWS)
     facts: list[Fact] = []
     seen: dict[str, int] = {}
     for row_no, row in rows:
@@ -128,29 +140,47 @@ def parse_financial_model(text: str, file: str = "financial_model.csv") -> list[
         if not month:
             errors.append({"file": file, "row": row_no, "column": "month",
                            "problem": "Use a month like 2026-11, 11/2026 or novembre 2026"})
-            continue
-        if month in seen:
+        elif month in seen:
             errors.append({"file": file, "row": row_no, "column": "month",
                            "problem": f"{month} already appears on row {seen[month]}"})
-            continue
-        seen[month] = row_no
+        else:
+            seen[month] = row_no
         for column, key in _MODEL_FACTS.items():
             value = _number(row.get(column, ""), delim == ";", file, row_no, column, errors)
             if value is not None and value < 0 and column != "net_burn_eur":
                 errors.append({"file": file, "row": row_no, "column": column, "problem": "Use 0 or more"})
-            elif value is not None:
+            elif value is not None and month and seen[month] == row_no:
                 ref = f"{file}!{_col(header, column)}{row_no}"
                 facts.append(_fact(file, month, key, value, month, f"{ref} ({month})", row[column]))
+    if not errors and not facts:
+        errors.append({"file": file, "row": 2, "column": None, "problem": "No monthly rows"})
+    return ([] if errors else facts), errors
+
+
+def parse_financial_model(text: str, file: str = "financial_model.csv") -> list[Fact]:
+    facts, errors = _parse_financial_model_errors(text, file)
     if errors:
         raise schema_error(file, errors)
-    if not facts:
-        raise schema_error(file, [{"file": file, "row": 2, "column": None, "problem": "No monthly rows"}])
     return facts
 
 
 def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
-    rows, header, delim = _rows(text, file, CAP_COLUMNS, MAX_CAP_ROWS)
-    errors: list[dict] = []
+    facts, errors = _parse_cap_table_errors(text, file)
+    if errors:
+        raise schema_error(file, errors)
+    return facts
+
+
+def collect_csv_facts(financial_model: str, cap_table: str) -> tuple[list[Fact], list[dict]]:
+    """Facts of both CSVs and every problem in either, so one upload reports both files at once."""
+    model, model_errors = _parse_financial_model_errors(financial_model, "financial_model.csv")
+    cap, cap_errors = _parse_cap_table_errors(cap_table, "cap_table.csv")
+    return model + cap, model_errors + cap_errors
+
+
+def _parse_cap_table_errors(text: str, file: str) -> tuple[list[Fact], list[dict]]:
+    """(facts, errors) of a cap table; no facts while it has errors."""
+    rows, header, delim, errors = _rows(text, file, CAP_COLUMNS, MAX_CAP_ROWS)
     holders: list[tuple[int, dict, float, float]] = []
     declared: tuple[int, float, str] | None = None
     as_of = None
@@ -175,10 +205,10 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
                            "problem": "Use common, preferred, BSA AIR, SAFE, option or BSPCE"})
         holders.append((row_no, row, shares, invested))
     if errors:
-        raise schema_error(file, errors)
+        return [], errors
     total = sum(h[2] for h in holders)
     if total <= 0:
-        raise schema_error(file, [{"file": file, "row": 2, "column": "shares", "problem": "No shares listed"}])
+        return [], [{"file": file, "row": 2, "column": "shares", "problem": "No shares listed"}]
 
     def share_of(pred) -> float:
         return sum(s for _, r, s, _ in holders if pred(r)) / total * 100
@@ -215,13 +245,13 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
     if declared:
         facts.append(_fact(file, f"row-{declared[0]}", "declared_total_shares", declared[1], as_of,
                            f"{file}!{shares_col}{declared[0]} (total row)", declared[2]))
-    return facts
+    return facts, []
 
 
 def unconverted_notes(text: str, file: str = "cap_table.csv") -> list[str]:
     """Not checked: BSA AIR or SAFE money with no shares yet. It converts at the next priced round, so the fully
     diluted percentages leave it out. Call after parse_cap_table accepted the file."""
-    rows, _, delim = _rows(text, file, CAP_COLUMNS, MAX_CAP_ROWS)
+    rows, _, delim, _ = _rows(text, file, CAP_COLUMNS, MAX_CAP_ROWS)
     out = []
     for row_no, row in rows:
         shares, invested = (_number(row[col], delim == ";", file, row_no, col, []) or 0.0
