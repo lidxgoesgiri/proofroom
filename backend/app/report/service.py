@@ -122,7 +122,7 @@ def _settings(run: RunResult, conflicts: list[Conflict],
                 out.setdefault((o.doc, o.location, c.fact, o.value), []).append(
                     (month(c.fact, c.as_of), 0, c.id, value))
         for a in impact.derived_facts(run.facts, c.fact, c.as_of, value, decided):
-            for f in ix.at(a.fact, a.as_of):
+            for f in impact.figures(ix, a.fact, a.as_of):
                 if f.source.doc != MODEL:
                     out.setdefault((f.source.doc, f.source.location, f.fact, f.value), []).append(
                         (month(a.fact, a.as_of), 1, c.id, a.value))

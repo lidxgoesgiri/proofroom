@@ -246,3 +246,43 @@ def test_enter_value_allows_negative_net_burn_and_negative_or_high_growth():
 def test_fmt_formats_negative_eur_with_minus_before_symbol():
     assert fmt(-45600, "EUR/month") == "−€45,600"
     assert fmt(45600, "EUR") == "€45,600"
+
+
+def _choice(conflict: dict, option: dict) -> dict:
+    return {"conflict_id": conflict["id"], "type": "choose_value", "chosen_fact": option["fact_id"],
+            "value": option["value"], "evidence": {"document": "Share register, 30 Nov 2026", "kind": "legal"}}
+
+
+def test_choosing_total_row_shares_flags_inconsistent_old_ratios_and_fixes_cap_table():
+    run = _run()
+    shares, founders, pool = (_card(run, "fully_diluted_shares"), _card(run, "founder_ownership"),
+                              _card(run, "option_pool"))
+    total_row = next(o for o in shares["options"] if not o["derived"])  # TOTAL row: 12,100,000
+    holder_sum = next(o for o in shares["options"] if o["derived"])  # sum of holder rows: 12,000,000
+    on_cap = {card["id"]: next(o for o in card["options"] if o["doc"] == "cap_table.csv")  # ratios over 12,000,000
+              for card in (founders, pool)}
+    others = [d for d in decide_all(run) if d["conflict_id"] not in (shares["id"], founders["id"], pool["id"])]
+
+    stale = others + [_choice(shares, total_row), _choice(founders, on_cap[founders["id"]]),
+                      _choice(pool, on_cap[pool["id"]])]
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": stale})
+    assert r.status_code == 422, r.json()
+    assert_matches("/api/v1/exports", "post", r)
+    assert r.json()["title"] == "Decisions disagree"
+    messages = {i["conflict_id"]: i["messages"] for i in r.json()["invalid_decisions"]}
+    assert set(messages) == {shares["id"], founders["id"]}  # 10.0% vs 9.92% option pool stays within 0.1 pt
+    assert any("deck.md (Slide 7)" in m for m in messages[founders["id"]])  # the deck states ownership a month earlier
+
+    rescaled = others + [_choice(shares, total_row), _entered(founders["id"], 66.12), _entered(pool["id"], 9.92)]
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": rescaled})
+    assert r.status_code == 200, r.json()
+    holder_rows = [f for f in r.json()["fix_list"] if f["conflict_id"] == shares["id"] and f["doc"] == "cap_table.csv"]
+    assert [f["location"] for f in holder_rows] == [holder_sum["location"]]
+    assert "sum of holder rows = 12,000,000" in holder_rows[0]["note"]
+
+    consistent = others + [_choice(shares, holder_sum), _choice(founders, on_cap[founders["id"]]),
+                           _choice(pool, on_cap[pool["id"]])]
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": consistent})
+    assert r.status_code == 200, r.json()
+    fixes = {(f["doc"], f["location"]): f for f in r.json()["fix_list"] if f["conflict_id"] == shares["id"]}
+    assert fixes[("cap_table.csv", total_row["location"])]["should_be"] == 12000000  # the TOTAL row says 12,100,000
