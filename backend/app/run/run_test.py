@@ -373,3 +373,27 @@ def test_real_pdf_deck_upload_extracts_facts_including_multiline_kpi():
         "the KPI card's label sits on the line above its value"
     arr = next(x for x in body["conflicts"] if x["rule"] == "ARR_VS_MRR")
     assert any(o["doc"] == "deck.pdf" and o["value"] == 380000 for o in arr["options"])
+
+
+BSA_AIR_CAP = ("holder,holder_type,security,shares,invested_eur,as_of\n"
+               "Léa Durand,founder,common,800000,0,2026-11-30\nMarc Petit,founder,common,800000,0,2026-11-30\n"
+               "BSPCE pool,pool,BSPCE,200000,0,2026-11-30\nBusiness angels,investor,BSA AIR,0,500000,2026-11-30\n")
+
+
+def test_bsa_air_only_cap_table_emits_round_size_and_dilution_note():
+    files = [("cap_table", ("cap_table.csv", BSA_AIR_CAP)), upload_files()[1],
+             ("deck", ("deck.md", "# Deck\n\n## Slide 7 — The round\n- Raising €750k pre-seed\n"))]
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    rounds = [x for x in body["conflicts"] if x["rule"] == "ROUND_TERMS" and x["fact"] == "round_size"]
+    assert [sorted(o["value"] for o in x["options"]) for x in rounds] == [[500000, 750000]]
+    assert any("Unconverted BSA AIR" in n and "500,000" in n for n in body["not_checked"])
+
+
+def test_demo_cap_table_lists_unconverted_bsa_air_in_not_checked():
+    live = c.post("/api/v1/runs", files=upload_files()).json()
+    recorded = c.get("/api/v1/demo").json()["recorded_run"]
+    for run in (live, recorded):
+        notes = [n for n in run["not_checked"] if "Kestrel Ventures" in n]
+        assert len(notes) == 1 and "BSA AIR" in notes[0] and "250,000" in notes[0]

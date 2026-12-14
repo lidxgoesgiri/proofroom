@@ -64,8 +64,8 @@ def run(docs: Documents, settings: Settings, router: Router | None = None,
                   input_tokens=ex.input_tokens, output_tokens=ex.output_tokens, quotes_checked=ex.checked,
                   quotes_rejected=ex.rejected, rejected_facts=ex.rejected, truncated=ex.truncated,
                   fallback_path=ex.fallback_path, stage_ms=stage)
-    return finish(csv_facts + ex.facts, usage, NOT_CHECKED + notes + (extra_not_checked or []) + skipped,
-                  settings, disabled, started)
+    not_checked = NOT_CHECKED + ingest.unconverted_notes(docs.cap_table) + notes + (extra_not_checked or []) + skipped
+    return finish(csv_facts + ex.facts, usage, not_checked, settings, disabled, started)
 
 
 def load_dir(path: Path) -> Documents:
@@ -89,4 +89,7 @@ def recorded_demo(settings: Settings) -> DemoResponse:
     usage = Usage.model_validate(rec["usage"])
     usage.mode = "recorded"
     facts = csv_facts + [Fact.model_validate(f) for f in rec["facts"]]
-    return DemoResponse(files=docs, recorded_run=finish(facts, usage, rec["not_checked"], settings))
+    # cap table notes come from code, so a recording made before a note existed still gets it
+    recorded = rec["not_checked"]
+    not_checked = recorded + [n for n in ingest.unconverted_notes(docs.cap_table) if n not in recorded]
+    return DemoResponse(files=docs, recorded_run=finish(facts, usage, not_checked, settings))
