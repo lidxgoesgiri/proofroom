@@ -28,6 +28,7 @@ class Decision(BaseModel):
 class PreviewRequest(BaseModel):
     run: RunResult
     decision: Decision
+    decisions: list[Decision] = Field(default_factory=list)  # the other decisions so far: inputs for derived facts
 
 
 class ExportRequest(BaseModel):

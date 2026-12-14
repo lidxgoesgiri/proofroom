@@ -7,11 +7,13 @@ import pytest
 from app.platform.apperr import ProblemError
 from app.platform.config import MAX_UPLOAD_BYTES, RULES_VERSION
 from app.platform.llm.client import LLMUnavailable as LLMUnavailableError
+from app.platform.llm.router import Router
 from app.platform.signing import sign
 from app.run.ingest import parse_cap_table, parse_financial_model
 from app.testkit.app import client
 from app.testkit.contract import assert_matches
 from app.testkit.datarooms import decide_all, upload_files
+from app.testkit.fake_llm import FakeTransport
 
 c = client()
 MODEL_HEADER = "month,mrr_eur,revenue_eur,cash_eur,net_burn_eur,headcount,paying_customers\n"
@@ -148,14 +150,19 @@ def test_signature_covers_expiry():
 
 
 # BE-11 logs
-def test_log_line_has_stats_but_no_document_text_or_key(caplog):
+def test_log_line_has_stats_but_no_document_text_or_key(caplog, monkeypatch):
+    from app.run import handler
+
+    monkeypatch.setattr(handler, "Router", lambda s, **kw: Router(s, transport=FakeTransport(), **kw))  # offline
     with caplog.at_level(logging.INFO, logger="proofroom"):
-        c.post("/api/v1/runs", files=upload_files(), headers={"X-Groq-Key": "gsk_secret_value"})
+        c.post("/api/v1/runs", files=upload_files(),
+               headers={"X-Groq-Key": "gsk_secret_value", "X-OpenRouter-Key": "sk-or-secret-value"})
     lines = [json.loads(r.message) for r in caplog.records if r.message.startswith("{")]
     line = next(x for x in lines if x["route"] == "POST /api/v1/runs")
     want = {"request_id", "status", "duration_ms", "stage_ms", "mode", "fallback_path", "facts", "conflicts"}
     assert want <= set(line)
     assert "gsk_secret_value" not in caplog.text and "42k MRR" not in caplog.text and "Brindille" not in caplog.text
+    assert "sk-or-secret-value" not in caplog.text
 
 
 def test_byok_header_never_echoed():
@@ -359,3 +366,53 @@ def test_a_200_that_is_not_json_falls_back(monkeypatch):
     monkeypatch.setattr(llm_client.httpx, "post", lambda *a, **k: httpx.Response(200, text="<html>busy</html>"))
     with pytest.raises(LLMUnavailableError):
         llm_client.chat("https://api.example.test/v1", "k", "m", [{"role": "user", "content": "x"}], 10)
+
+
+def test_real_pdf_deck_upload_extracts_facts_including_multiline_kpi():
+    from app.testkit.pdf import text_pdf
+
+    deck = text_pdf([["Traction (October 2026)", "MRR", "€42k", "ARR: €380k"]])
+    files = [f for f in upload_files() if f[0] not in ("deck", "updates")] + [("deck", ("deck.pdf", deck))]
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert ("mrr", 42000) in {(f["fact"], f["value"]) for f in body["facts"] if f["source"]["doc"] == "deck.pdf"}, \
+        "the KPI card's label sits on the line above its value"
+    arr = next(x for x in body["conflicts"] if x["rule"] == "ARR_VS_MRR")
+    assert any(o["doc"] == "deck.pdf" and o["value"] == 380000 for o in arr["options"])
+
+
+BSA_AIR_CAP = ("holder,holder_type,security,shares,invested_eur,as_of\n"
+               "Léa Durand,founder,common,800000,0,2026-11-30\nMarc Petit,founder,common,800000,0,2026-11-30\n"
+               "BSPCE pool,pool,BSPCE,200000,0,2026-11-30\nBusiness angels,investor,BSA AIR,0,500000,2026-11-30\n")
+
+
+def test_bsa_air_only_cap_table_emits_round_size_and_dilution_note():
+    files = [("cap_table", ("cap_table.csv", BSA_AIR_CAP)), upload_files()[1],
+             ("deck", ("deck.md", "# Deck\n\n## Slide 7 — The round\n- Raising €750k pre-seed\n"))]
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    rounds = [x for x in body["conflicts"] if x["rule"] == "ROUND_TERMS" and x["fact"] == "round_size"]
+    assert [sorted(o["value"] for o in x["options"]) for x in rounds] == [[500000, 750000]]
+    assert any("Unconverted BSA AIR" in n and "500,000" in n for n in body["not_checked"])
+
+
+def test_demo_cap_table_lists_unconverted_bsa_air_in_not_checked():
+    live = c.post("/api/v1/runs", files=upload_files()).json()
+    recorded = c.get("/api/v1/demo").json()["recorded_run"]
+    for run in (live, recorded):
+        notes = [n for n in run["not_checked"] if "Kestrel Ventures" in n]
+        assert len(notes) == 1 and "BSA AIR" in notes[0] and "250,000" in notes[0]
+
+
+def test_pdf_kpi_labels_join_only_a_lone_label_above_a_lone_value():
+    from app.run.ingest import pdf_text
+    from app.testkit.pdf import text_pdf
+
+    above, _ = pdf_text(text_pdf([["MRR", "€42k", "ARR", "€380k"]]))
+    assert "MRR: €42k" in above and "ARR: €380k" in above
+    below, _ = pdf_text(text_pdf([["€42k", "MRR", "€380k", "ARR"]]))  # caption under its number
+    assert ":" not in below, "a caption under a number must not take the next card's number"
+    tiles, _ = pdf_text(text_pdf([["MRR ARR Customers", "€42k €380k 98"]]))  # tiles side by side
+    assert ":" not in tiles

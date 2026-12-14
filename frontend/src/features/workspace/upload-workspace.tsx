@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Download, FileText, KeyRound, Upload, X } from "lucide-react";
+import { Check, Download, KeyRound, Upload, X } from "lucide-react";
 import {
   ApiProblemError,
   MAX_UPLOAD_BYTES,
@@ -12,13 +12,13 @@ import {
   loadRecordedDemo,
   triggerDownload,
 } from "@/lib/api/client";
-import { formatElapsed } from "@/lib/api/format";
 import type { Problem, RunResult } from "@/lib/api/types";
 import { confirmNewRun, loadRun, saveRun, subscribeRunStore } from "@/lib/store/run-store";
 import { SiteNavbar } from "@/components/site-navbar";
 import { SourceBadge, TickmarkLegend, type SourceCode } from "@/components/tickmarks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HonestWaitingPanel } from "@/features/workspace/waiting-panel";
 
 const MAX_UPDATES = 12; // the backend accepts at most 12 investor updates
 
@@ -33,6 +33,36 @@ interface SlotSpec {
   hint: string;
   templateName: string;
 }
+
+// Headers and labels only: no number, so an unfilled blank never adds a fact or a contradiction.
+const BLANK_TEMPLATES: Record<SlotSpec["id"], { name: string; content: string; mime: string }> = {
+  capTable: {
+    name: "cap_table.csv",
+    content: "holder,holder_type,security,shares,invested_eur,as_of\n",
+    mime: "text/csv;charset=utf-8",
+  },
+  financialModel: {
+    name: "financial_model.csv",
+    content: "month,mrr_eur,revenue_eur,cash_eur,net_burn_eur,headcount,paying_customers\n",
+    mime: "text/csv;charset=utf-8",
+  },
+  deck: {
+    name: "deck.md",
+    content:
+      "# Company — Deck\n\nFigures as of Month YYYY.\n\n## Slide 1 — Traction (Month YYYY)\n- MRR: €\n- ARR: €\n" +
+      "- Paying customers:\n- MoM growth: %\n\n## Slide 2 — Cash and burn (Month YYYY)\n- Cash in the bank: €\n" +
+      "- Net burn: €\n- Runway: months\n\n## Slide 3 — The round\n- Raising € at € pre-money\n" +
+      "- Founders own % fully diluted\n- Option pool (BSPCE): %\n",
+    mime: "text/markdown;charset=utf-8",
+  },
+  updates: {
+    name: "YYYY-MM.md",
+    content:
+      "# Investor update, Month YYYY\n\n- MRR: €\n- Revenue: €\n- Paying customers:\n- Cash: €\n- Net burn: €\n" +
+      "- Runway: months\n- Headcount:\n",
+    mime: "text/markdown;charset=utf-8",
+  },
+};
 
 const SLOTS: SlotSpec[] = [
   {
@@ -92,64 +122,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-/**
- * Honest waiting panel: replaces upload workbench while backend processes the run.
- * Displays real elapsed time and active files without simulated progress stages.
- */
-function HonestWaitingPanel({ fileNames }: { fileNames: string[] }) {
-  const [elapsedSec, setElapsedSec] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setElapsedSec((s) => s + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const isLong = elapsedSec >= 60;
-  const count = fileNames.length;
-
-  return (
-    <section
-      aria-live="polite"
-      aria-busy="true"
-      className="workpaper-sheet p-6 sm:p-8"
-    >
-      <div className="space-y-2">
-        <p className="font-mono text-[12px] text-muted">Processing data room</p>
-        <h2 className="font-editorial text-[34px] text-ink tabular-nums sm:text-[40px]">
-          {isLong
-            ? "Still reading. Large files can take longer."
-            : `Reading ${count} ${count === 1 ? "file" : "files"}, ${formatElapsed(elapsedSec)}`}
-        </h2>
-        <p className="prose-measure text-[15px] text-graphite">
-          Waiting for a single response from the server. Deck and update quotes are checked
-          verbatim; CSVs are parsed directly by Python code.
-        </p>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {fileNames.map((name, idx) => (
-          <div
-            key={`${name}-${idx}`}
-            className="relative overflow-hidden rounded-[8px] border border-rule bg-sheet-raised p-4"
-          >
-            <div
-              aria-hidden="true"
-              className="pr-scan-bar pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-ink/40"
-            />
-            <div className="flex items-center gap-2.5">
-              <FileText className="h-4 w-4 shrink-0 text-graphite" strokeWidth={1.6} aria-hidden="true" />
-              <span className="truncate text-[14px] font-medium text-ink">{name}</span>
-            </div>
-            <p className="mt-1.5 text-[12px] text-muted">In progress…</p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function UploadWorkbench({
   onRunComplete,
   onTryDemo,
@@ -165,7 +137,9 @@ export function UploadWorkbench({
   const [updates, setUpdates] = useState<File[]>([]);
   const [slotErrors, setSlotErrors] = useState<Record<string, string>>({});
   const [dragSlot, setDragSlot] = useState<string | null>(null);
-  const [groqKey, setGroqKey] = useState("");
+  const [byokProvider, setByokProvider] = useState<"groq" | "openrouter">("groq");
+  const [byokKey, setByokKey] = useState("");
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverProblem, setServerProblem] = useState<Problem | null>(null);
@@ -291,6 +265,18 @@ export function UploadWorkbench({
       inputRefs.current[firstKey]?.focus();
       return;
     }
+    // A key pasted under the wrong provider would be sent to the other company: refuse it before any request.
+    const key = byokKey.trim();
+    if (byokProvider === "openrouter" && key.startsWith("gsk_")) {
+      setShowKeyInput(true);
+      setKeyError("This looks like a Groq key (gsk_…). Choose Groq, or paste an OpenRouter key.");
+      return;
+    }
+    if (byokProvider === "groq" && key.startsWith("sk-or-")) {
+      setShowKeyInput(true);
+      setKeyError("This looks like an OpenRouter key (sk-or-…). Choose OpenRouter, or paste a Groq key.");
+      return;
+    }
     if (!confirmNewRun()) return;
 
     setSubmitting(true);
@@ -300,9 +286,10 @@ export function UploadWorkbench({
         financialModel: financialModel!,
         deck: deck!,
         updates,
-        groqKey: groqKey.trim() || undefined,
+        groqKey: byokProvider === "groq" ? byokKey.trim() || undefined : undefined,
+        openRouterKey: byokProvider === "openrouter" ? byokKey.trim() || undefined : undefined,
       });
-      setGroqKey("");
+      setByokKey("");
       onRunComplete(result);
     } catch (err) {
       if (err instanceof ApiProblemError) {
@@ -471,15 +458,31 @@ export function UploadWorkbench({
                               </label>
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadTemplate(slot.templateName)}
-                              className="pr-pressable inline-flex min-h-[30px] items-center gap-1 rounded-[6px] px-2 text-[12px] font-medium text-muted hover:text-ink cursor-pointer"
-                              title={`Download sample ${slot.templateName}`}
-                            >
-                              <Download className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                              <span>Template</span>
-                            </button>
+                            <div className="flex items-center">
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadTemplate(slot.templateName)}
+                                className="pr-pressable inline-flex min-h-[30px] items-center gap-1 rounded-[6px] px-2 text-[12px] font-medium text-muted hover:text-ink cursor-pointer"
+                                aria-label={`Download sample ${slot.templateName}`}
+                                title={`Download sample ${slot.templateName} (demo file with planted contradictions)`}
+                              >
+                                <Download className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                                <span>Sample</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const blank = BLANK_TEMPLATES[slot.id];
+                                  triggerDownload(blank.content, blank.name, blank.mime);
+                                  setTemplateStatus(`Downloaded blank ${blank.name}`);
+                                }}
+                                className="pr-pressable inline-flex min-h-[30px] items-center rounded-[6px] px-2 text-[12px] font-medium text-muted hover:text-ink cursor-pointer"
+                                aria-label={`Download blank ${BLANK_TEMPLATES[slot.id].name}`}
+                                title={`Download blank ${BLANK_TEMPLATES[slot.id].name} (headers and labels only)`}
+                              >
+                                Blank
+                              </button>
+                            </div>
                           </div>
 
                           <p className="mt-2 text-[12px] leading-[1.5] text-graphite">
@@ -561,7 +564,7 @@ export function UploadWorkbench({
                 })}
               </div>
 
-              {/* Optional Bring-Your-Own Groq key */}
+              {/* Optional bring-your-own key: Groq or OpenRouter (free models only) */}
               <div className="border-t border-rule pt-4">
                 <button
                   type="button"
@@ -572,30 +575,62 @@ export function UploadWorkbench({
                   <KeyRound className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
                   <span>
                     {showKeyInput
-                      ? "Hide optional Groq API key"
-                      : "Optional: use your own Groq API key for this run"}
+                      ? "Hide optional API key"
+                      : "Optional: use your own Groq or OpenRouter API key for this run"}
                   </span>
                 </button>
 
                 {showKeyInput ? (
-                  <div className="pr-reveal-up mt-2.5 max-w-md space-y-1.5">
+                  <div className="pr-reveal-up mt-2.5 max-w-md space-y-2">
+                    <fieldset className="flex flex-wrap items-center gap-4 text-[13px] text-ink">
+                      <legend className="sr-only">Key provider</legend>
+                      {(["groq", "openrouter"] as const).map((provider) => (
+                        <label key={provider} className="inline-flex min-h-[30px] cursor-pointer items-center gap-2">
+                          <input
+                            type="radio"
+                            name="byok_provider"
+                            value={provider}
+                            checked={byokProvider === provider}
+                            onChange={() => {
+                              setByokProvider(provider);
+                              setByokKey(""); // a key never follows the radio to the other provider
+                              setKeyError(null);
+                            }}
+                            className="h-4 w-4 accent-ink"
+                          />
+                          {provider === "groq" ? "Groq" : "OpenRouter"}
+                        </label>
+                      ))}
+                    </fieldset>
                     <label
                       htmlFor={groqInputId}
                       className="block text-[13px] font-medium text-ink"
                     >
-                      Groq API key (sent once in X-Groq-Key header, never stored)
+                      {byokProvider === "groq"
+                        ? "Groq API key (sent once in X-Groq-Key header, never stored)"
+                        : "OpenRouter API key (sent once in X-OpenRouter-Key header, never stored; free models only)"}
                     </label>
                     <input
                       id={groqInputId}
-                      name="groq_key"
+                      name="byok_key"
                       type="password"
                       autoComplete="off"
                       spellCheck={false}
-                      value={groqKey}
-                      onChange={(e) => setGroqKey(e.target.value)}
-                      placeholder="gsk_…"
+                      value={byokKey}
+                      onChange={(e) => {
+                        setByokKey(e.target.value);
+                        setKeyError(null);
+                      }}
+                      aria-invalid={keyError ? "true" : undefined}
+                      aria-describedby={keyError ? `${groqInputId}-error` : undefined}
+                      placeholder={byokProvider === "groq" ? "gsk_…" : "sk-or-…"}
                       className="w-full min-h-[42px] rounded-[10px] border border-rule-strong bg-sheet px-3.5 py-2 text-[16px] text-ink placeholder:text-muted sm:text-[14.5px]"
                     />
+                    {keyError ? (
+                      <p id={`${groqInputId}-error`} role="alert" className="text-[13px] font-medium text-redline">
+                        {keyError}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -603,7 +638,7 @@ export function UploadWorkbench({
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
                 <p className="text-[13px] text-muted">
                   {templateStatus ??
-                    "Templates are the Brindille SAS demo files, so they contain planted contradictions."}
+                    "Sample files are the Brindille SAS demo, with planted contradictions. Blank files have headers and labels only."}
                 </p>
                 <Button type="submit" variant="primary" size="lg">
                   Run tie-out check

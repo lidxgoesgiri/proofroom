@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Download, Printer } from "lucide-react";
+import { ClipboardCopy, Download, Printer } from "lucide-react";
 import { triggerDownload } from "@/lib/api/client";
 import {
   formatFactName,
@@ -12,7 +12,7 @@ import {
   formatValue,
   sourceCodeForDoc,
 } from "@/lib/api/format";
-import type { FixItem } from "@/lib/api/types";
+import type { ExportResult, FixItem } from "@/lib/api/types";
 import { loadExportResult, loadRun, subscribeRunStore } from "@/lib/store/run-store";
 import { SiteNavbar } from "@/components/site-navbar";
 import {
@@ -24,11 +24,36 @@ import { StatusToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+/** Everything the export holds in one Markdown file: no zip library needed. */
+function fullPack(report: ExportResult, runId: string): string {
+  return [
+    `# Proofroom data room pack (${runId})`,
+    "",
+    report.fact_sheet_md.trim(),
+    "",
+    report.readiness_report_md.trim(),
+    "",
+    "# Fix list (CSV)",
+    "",
+    "```csv",
+    report.fix_list_csv.trim(),
+    "```",
+    "",
+    "# Decision log (JSON)",
+    "",
+    "```json",
+    JSON.stringify(report.decision_log, null, 2),
+    "```",
+    "",
+  ].join("\n");
+}
+
 export function ReportWorkspace() {
   const searchParams = useSearchParams();
   const run = useSyncExternalStore(subscribeRunStore, loadRun, () => null);
   const report = useSyncExternalStore(subscribeRunStore, loadExportResult, () => null);
   const [toastDismissed, setToastDismissed] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const toastVisible =
     Boolean(report) && searchParams.get("exported") === "1" && !toastDismissed;
 
@@ -53,6 +78,36 @@ export function ReportWorkspace() {
     }
     return Array.from(set).sort();
   }, [report]);
+
+  // Counts only, straight from the export: no readiness score is invented.
+  const summary = useMemo(() => {
+    if (!report || !run) return null;
+    const critical = run.conflicts.filter((c) => c.severity === "critical").length;
+    const warnings = run.conflicts.length - critical;
+    const log = report.decision_log;
+    const deferred = log.filter((e) => e.type === "defer").length;
+    const warningsDecided = log.filter((e) => e.severity === "warning" && e.type !== "defer").length;
+    return {
+      critical,
+      criticalDone: log.filter((e) => e.severity === "critical" && e.evidence).length,
+      warningsDecided,
+      deferred,
+      open: Math.max(0, warnings - warningsDecided - deferred),
+      fixes: report.fix_list.length,
+      evidence: evidenceChecklist.length,
+      notChecked: run.not_checked.length,
+    };
+  }, [report, run, evidenceChecklist]);
+
+  const copyFactSheet = async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report.fact_sheet_md);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed"); // no clipboard access (insecure origin or permission denied)
+    }
+  };
 
   // Every definition-difference decision, whatever its month (the fact sheet only shows the latest month).
   const glossaryItems = useMemo(() => {
@@ -136,12 +191,64 @@ export function ReportWorkspace() {
                   <p className="text-[13px] text-graphite">Not a legal, tax or accounting audit.</p>
                 </div>
 
+                {summary ? (
+                  <section
+                    aria-labelledby="dd-summary-heading"
+                    className="workpaper-sheet p-5 space-y-3"
+                  >
+                    <h2 id="dd-summary-heading" className="font-display text-[18px] text-ink">
+                      Due diligence readiness
+                    </h2>
+                    <ul className="grid grid-cols-1 gap-3 text-[13px] text-graphite sm:grid-cols-2">
+                      {[
+                        [`${summary.criticalDone} of ${summary.critical}`, "critical conflicts decided with evidence"],
+                        [`${summary.fixes}`, summary.fixes === 1 ? "document fix before sharing" : "document fixes before sharing"],
+                        [`${summary.evidence}`, summary.evidence === 1 ? "evidence document to attach" : "evidence documents to attach"],
+                        [`${summary.notChecked}`, summary.notChecked === 1 ? "area not checked" : "areas not checked"],
+                      ].map(([value, label]) => (
+                        <li key={label} className="rounded-[10px] border border-rule bg-sheet-raised/60 px-3.5 py-3">
+                          <span className="block font-mono text-[22px] tabular-nums text-ink">{value}</span>{" "}
+                          {label}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-[13px] tabular-nums text-graphite">
+                      Warnings: {summary.warningsDecided} decided · {summary.deferred} deferred · {summary.open} open
+                    </p>
+                  </section>
+                ) : null}
+
                 {/* Download & Print Toolbar (FR-12) */}
-                <div className="no-print flex flex-wrap gap-2">
+                <div className="no-print flex flex-wrap items-center gap-2">
+                  <Button
+                    aria-label="Download full pack (.md)"
+                    title={`proofroom-data-room-pack-${run?.run_id ?? "export"}.md`}
+                    variant="primary"
+                    size="sm"
+                    onClick={() =>
+                      triggerDownload(
+                        fullPack(report, run?.run_id ?? "export"),
+                        `proofroom-data-room-pack-${run?.run_id ?? "export"}.md`,
+                        "text/markdown;charset=utf-8",
+                      )
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Full pack</span>
+                  </Button>
+                  <Button
+                    aria-label="Copy fact sheet as Markdown"
+                    variant="secondary"
+                    size="sm"
+                    onClick={copyFactSheet}
+                  >
+                    <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Copy fact sheet (MD)</span>
+                  </Button>
                   <Button
                     title="proofroom-fact-sheet.md"
                     aria-label="Download fact sheet (.md)"
-                    variant="primary"
+                    variant="secondary"
                     size="sm"
                     onClick={() =>
                       triggerDownload(
@@ -210,6 +317,13 @@ export function ReportWorkspace() {
                     <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Print / Save PDF</span>
                   </Button>
+                  <span aria-live="polite" className="text-[12.5px] text-graphite">
+                    {copyState === "copied"
+                      ? "Copied"
+                      : copyState === "failed"
+                        ? "Copy failed: download the fact sheet instead."
+                        : ""}
+                  </span>
                 </div>
 
                 {/* Fact Sheet Table */}

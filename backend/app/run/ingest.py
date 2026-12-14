@@ -5,7 +5,8 @@ import io
 import re
 from dataclasses import dataclass
 
-from app.normalize.money import parse_number
+from app.extract.keywords import spans
+from app.normalize.money import find_tokens, parse_number
 from app.normalize.period import first_month, to_month
 from app.platform.apperr import ProblemError
 from app.run.model import CATALOG, Fact, Source
@@ -14,6 +15,7 @@ CAP_COLUMNS = ["holder", "holder_type", "security", "shares", "invested_eur", "a
 MODEL_COLUMNS = ["month", "mrr_eur", "revenue_eur", "cash_eur", "net_burn_eur", "headcount", "paying_customers"]
 SECURITIES = {"common", "preferred", "bsa air", "safe", "option", "bspce", ""}
 OPTION_SECURITIES = {"option", "bspce"}  # BSPCE: the French employee option scheme
+CONVERTIBLES = {"bsa air", "safe"}  # money in now, shares at the next priced round
 _MODEL_FACTS = {"mrr_eur": "mrr", "revenue_eur": "revenue", "cash_eur": "cash", "net_burn_eur": "net_burn",
                 "headcount": "headcount", "paying_customers": "paying_customers"}
 MAX_MODEL_ROWS = 120
@@ -191,16 +193,22 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
         _fact(file, "sum", "option_pool", share_of(lambda r: sec(r) in OPTION_SECURITIES), as_of,
               f"{span} (option rows / total)", "Option shares divided by fully diluted shares"),
     ]
-    preferred = [h for h in holders if sec(h[1]) == "preferred"]
-    latest = max((to_month(h[1]["as_of"]) or "" for h in preferred), default="")
-    round_rows = [h for h in preferred if (to_month(h[1]["as_of"]) or "") == latest]  # earlier rounds are older
+    def latest_round(rows: list) -> list:
+        latest = max((to_month(h[1]["as_of"]) or "" for h in rows), default="")
+        return [h for h in rows if (to_month(h[1]["as_of"]) or "") == latest]  # earlier rounds are older
+
+    kind = "preferred"
+    round_rows = latest_round([h for h in holders if sec(h[1]) == "preferred"])
+    if not round_rows:  # a French pre-seed often has only BSA AIR or SAFE money: that money is the round
+        kind = "BSA AIR / SAFE"
+        round_rows = latest_round([h for h in holders if sec(h[1]) in CONVERTIBLES and h[3] > 0])
     if round_rows:
         raised = sum(h[3] for h in round_rows)
         new_shares = sum(h[2] for h in round_rows)
         rows_txt = ", ".join(str(h[0]) for h in round_rows)
-        facts.append(_fact(file, "round", "round_size", raised, as_of, f"{file} preferred rows {rows_txt}",
-                           "Sum of invested_eur on preferred rows"))
-        if new_shares > 0:
+        facts.append(_fact(file, "round", "round_size", raised, as_of, f"{file} {kind} rows {rows_txt}",
+                           f"Sum of invested_eur on {kind} rows"))
+        if new_shares > 0 and kind == "preferred":  # a convertible has no share price yet
             pre = raised / new_shares * (total - new_shares)
             facts.append(_fact(file, "round", "pre_money", pre, as_of, f"{file} preferred rows {rows_txt}",
                                "Price per preferred share x shares before the round"))
@@ -208,6 +216,20 @@ def parse_cap_table(text: str, file: str = "cap_table.csv") -> list[Fact]:
         facts.append(_fact(file, f"row-{declared[0]}", "declared_total_shares", declared[1], as_of,
                            f"{file}!{shares_col}{declared[0]} (total row)", declared[2]))
     return facts
+
+
+def unconverted_notes(text: str, file: str = "cap_table.csv") -> list[str]:
+    """Not checked: BSA AIR or SAFE money with no shares yet. It converts at the next priced round, so the fully
+    diluted percentages leave it out. Call after parse_cap_table accepted the file."""
+    rows, _, delim = _rows(text, file, CAP_COLUMNS, MAX_CAP_ROWS)
+    out = []
+    for row_no, row in rows:
+        shares, invested = (_number(row[col], delim == ";", file, row_no, col, []) or 0.0
+                            for col in ("shares", "invested_eur"))
+        if row["security"].lower() in CONVERTIBLES and shares == 0 and invested > 0:
+            out.append(f"Unconverted {row['security']} in {file} row {row_no} ({row['holder']}: €{invested:,.0f}, "
+                       "0 shares listed): future dilution is not modeled")
+    return out
 
 
 _HTML_COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
@@ -309,4 +331,30 @@ def pdf_text(data: bytes) -> tuple[str, list[int]]:
         raise schema_error("deck", [{"file": "deck", "row": None, "column": None,
                                      "problem": "This PDF has no text layer (scanned). Export it as Markdown."}])
     empty = [i for i, t in enumerate(pages, start=1) if not t.strip()]
-    return "\n".join(f"## Slide {i}\n{t}" for i, t in enumerate(pages, start=1)), empty
+    return "\n".join(f"## Slide {i}\n{_kpi_labels(t)}" for i, t in enumerate(pages, start=1)), empty
+
+
+def _bare_value(line: str) -> bool:
+    """One number with its unit and nothing else ("€42k", "98", "9.6 months")."""
+    toks = find_tokens(line)
+    rest = line.replace(toks[0].text, "", 1) if len(toks) == 1 else "x"
+    return not re.search(r"[^\W\d_]", rest)
+
+
+def _kpi_labels(page: str) -> str:
+    """A KPI card prints its label above its value ("MRR" then "€42k"): join them into one line, "MRR: €42k", so
+    the value keeps its fact name. Only one short fact label above one bare value, and never right after a bare value:
+    there the label is the caption under that number ("€42k" then "MRR") and the next number is another card's.
+    A missed card costs a fact; a wrong join would show a number under the wrong name."""
+    rows, out, i = page.splitlines(), [], 0
+    while i < len(rows):
+        label, value = rows[i].strip(), rows[i + 1].strip() if i + 1 < len(rows) else ""
+        caption = bool(out) and _bare_value(out[-1].strip())
+        if (0 < len(label) <= 40 and not find_tokens(label) and len(spans(label)) == 1 and _bare_value(value)
+                and not caption):
+            out.append(f"{label}: {value}")
+            i += 2
+        else:
+            out.append(rows[i])
+            i += 1
+    return "\n".join(out)

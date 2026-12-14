@@ -133,3 +133,62 @@ def test_preview_arr_decision_lists_documents_to_fix():
     body = r.json()
     assert body["resolved_value"] == 504000
     assert any(f["doc"] == "deck.md" and f["should_be"] == 504000 for f in body["documents_to_fix"])
+
+
+CASH_BURN_CAP = "holder,holder_type,security,shares,invested_eur,as_of\nAda,founder,common,1000,0,2026-10-31\n"
+CASH_BURN_MODEL = ("month,mrr_eur,revenue_eur,cash_eur,net_burn_eur,headcount,paying_customers\n"
+                   "2026-10,40000,41000,500000,50000,10,100\n")
+CASH_BURN_DECK = ("# Deck\n\n## Slide 6 — Financials (October 2026)\n"
+                  "- Cash in the bank: €400k\n- Net burn: €40k\n- Runway: 10 months\n")
+
+
+def _cash_burn_run() -> dict:
+    """Model: cash €500k, burn €50k. Deck: cash €400k, burn €40k, runway 10 months: both pairs give 10 months."""
+    r = c.post("/api/v1/runs", files=[("cap_table", ("cap_table.csv", CASH_BURN_CAP)),
+                                      ("financial_model", ("financial_model.csv", CASH_BURN_MODEL)),
+                                      ("deck", ("deck.md", CASH_BURN_DECK))])
+    assert r.status_code == 200, r.json()
+    run = r.json()
+    assert {x["fact"] for x in run["conflicts"]} == {"cash", "net_burn"}  # runway agrees: no runway card
+    return run
+
+
+def _deck_choice(conflict: dict) -> dict:
+    deck = next(o for o in conflict["options"] if o["doc"] == "deck.md")
+    return {"conflict_id": conflict["id"], "type": "choose_value", "chosen_fact": deck["fact_id"],
+            "value": deck["value"], "evidence": {"document": "Bank statement, Oct 2026", "kind": "bank"}}
+
+
+def test_consistent_cash_and_burn_decisions_do_not_trigger_false_422_clash():
+    run = _cash_burn_run()
+    cards = {x["fact"]: x for x in run["conflicts"]}
+    decisions = [_deck_choice(cards["cash"]), _deck_choice(cards["net_burn"])]  # €400k ÷ €40k = 10.0 months
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+    assert r.status_code == 200, r.json()
+    assert not [f for f in r.json()["fix_list"] if f["doc"] == "deck.md" and f["fact"] == "runway_months"]
+
+
+def test_preview_uses_other_active_decisions_for_derived_metrics():
+    run = _cash_burn_run()
+    cards = {x["fact"]: x for x in run["conflicts"]}
+    r = c.post("/api/v1/runs/preview", json={"run": run, "decision": _deck_choice(cards["net_burn"]),
+                                             "decisions": [_deck_choice(cards["cash"])]})
+    assert r.status_code == 200
+    assert_matches("/api/v1/runs/preview", "post", r)
+    body = r.json()
+    assert next(f for f in body["affected_facts"] if f["fact"] == "runway_months")["value"] == 10.0
+    assert not [f for f in body["documents_to_fix"] if f["fact"] == "runway_months"]
+
+
+def test_an_arr_decision_recomputes_what_its_mrr_implies():
+    run = _run()
+    decisions = decide_all(run)
+    arr = next(x for x in run["conflicts"] if x["rule"] == "ARR_VS_MRR")
+    deck = next(o for o in arr["options"] if o["doc"] == "deck.md")  # €380k: MRR €31,667, not the model's €42,000
+    d = next(x for x in decisions if x["conflict_id"] == arr["id"])
+    d.update(chosen_fact=deck["fact_id"], value=deck["value"])
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+    assert r.status_code == 200, r.json()
+    fixes = {(f["doc"], f["location"], f["fact"]): f for f in r.json()["fix_list"]}
+    assert round(fixes[("deck.md", "Slide 4", "arpa")]["should_be"]) == round(380000 / 12 / 101)
+    assert fixes[("deck.md", "Slide 3", "growth_mom")]["should_be"] < 0

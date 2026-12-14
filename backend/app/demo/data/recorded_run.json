@@ -1,29 +1,28 @@
 {
  "rules_version": "1.0.0",
- "extractor_version": "2.1.0",
+ "extractor_version": "2.2.0",
  "usage": {
   "mode": "llm",
   "model": "nvidia/nemotron-3.5-super-vl:free",
   "llm_calls": 2,
-  "tokens": 4032,
+  "tokens": 4915,
   "input_tokens": 2310,
-  "output_tokens": 1722,
+  "output_tokens": 2605,
   "quotes_checked": 43,
   "quotes_rejected": 0,
   "rejected_facts": 0,
   "truncated": false,
   "fallback_path": [
    "nemotron-3.5-super-vl:free:ok",
-   "nemotron-3.5-super-vl:free:ok",
-   "regex:unread-lines"
+   "nemotron-3.5-super-vl:free:ok"
   ],
   "stage_ms": {
-   "ingest": 5,
-   "extract": 25885,
+   "ingest": 3,
+   "extract": 55520,
    "reconcile": 2
   },
-  "duration_ms": 25893,
-  "recorded_at": "2026-12-13T18:09:29+00:00"
+  "duration_ms": 55526,
+  "recorded_at": "2026-12-14T11:54:08+00:00"
  },
  "not_checked": [
   "Bank statements",
@@ -31,7 +30,8 @@
   "IP assignments and employment contracts",
   "Tax and social filings",
   "Shareholder agreements and legal terms",
-  "Spreadsheet formulas (only exported CSV values are read)"
+  "Spreadsheet formulas (only exported CSV values are read)",
+  "Unconverted BSA AIR in cap_table.csv row 6 (Kestrel Ventures: €250,000, 0 shares listed): future dilution is not modeled"
  ],
  "facts": [
   {
@@ -452,7 +452,7 @@
     "quote": "Runway ~11 months",
     "line_id": "update:2026-10:l9"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-10.md#2026-10:l10:headcount",
@@ -463,10 +463,10 @@
    "source": {
     "doc": "updates/2026-10.md",
     "location": "Line 10",
-    "quote": "Headcount: 14",
+    "quote": "Headcount: 14 after two hires in sales",
     "line_id": "update:2026-10:l10"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l4:mrr",
@@ -477,10 +477,10 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 4",
-    "quote": "MRR €44.5k",
+    "quote": "MRR €44.5k (+6% MoM)",
     "line_id": "update:2026-11:l4"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l4:growth_mom",
@@ -491,10 +491,10 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 4",
-    "quote": "6% MoM",
+    "quote": "MRR €44.5k (+6% MoM)",
     "line_id": "update:2026-11:l4"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l5:arr",
@@ -508,7 +508,7 @@
     "quote": "ARR €534k",
     "line_id": "update:2026-11:l5"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l6:revenue",
@@ -522,7 +522,7 @@
     "quote": "Revenue: €46,800",
     "line_id": "update:2026-11:l6"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l7:paying_customers",
@@ -533,10 +533,10 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 7",
-    "quote": "106 paying customers",
+    "quote": "106 paying customers, ARPA €420",
     "line_id": "update:2026-11:l7"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l7:arpa",
@@ -547,24 +547,10 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 7",
-    "quote": "ARPA €420",
+    "quote": "106 paying customers, ARPA €420",
     "line_id": "update:2026-11:l7"
    },
-   "extracted_by": "regex"
-  },
-  {
-   "id": "updates/2026-11.md#2026-11:l8:net_burn",
-   "fact": "net_burn",
-   "value": 61000.0,
-   "unit": "EUR/month",
-   "as_of": "2026-11",
-   "source": {
-    "doc": "updates/2026-11.md",
-    "location": "Line 8",
-    "quote": "net burn €61k",
-    "line_id": "update:2026-11:l8"
-   },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l8:cash",
@@ -575,10 +561,24 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 8",
-    "quote": "Cash 593 k€",
+    "quote": "Cash 593 k€, net burn €61k",
     "line_id": "update:2026-11:l8"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
+  },
+  {
+   "id": "updates/2026-11.md#2026-11:l8:net_burn",
+   "fact": "net_burn",
+   "value": 61000.0,
+   "unit": "EUR/month",
+   "as_of": "2026-11",
+   "source": {
+    "doc": "updates/2026-11.md",
+    "location": "Line 8",
+    "quote": "Cash 593 k€, net burn €61k",
+    "line_id": "update:2026-11:l8"
+   },
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l9:runway_months",
@@ -592,7 +592,7 @@
     "quote": "Runway: 10 months",
     "line_id": "update:2026-11:l9"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l10:headcount",
@@ -606,7 +606,7 @@
     "quote": "Headcount: 14",
     "line_id": "update:2026-11:l10"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l13:founder_ownership",
@@ -617,10 +617,10 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 13",
-    "quote": "Founders hold 68%",
+    "quote": "Founders hold 68% fully diluted. Option pool 10%.",
     "line_id": "update:2026-11:l13"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   },
   {
    "id": "updates/2026-11.md#2026-11:l13:option_pool",
@@ -631,10 +631,10 @@
    "source": {
     "doc": "updates/2026-11.md",
     "location": "Line 13",
-    "quote": "Option pool 10%",
+    "quote": "Founders hold 68% fully diluted. Option pool 10%.",
     "line_id": "update:2026-11:l13"
    },
-   "extracted_by": "regex"
+   "extracted_by": "llm:nvidia/nemotron-3.5-super-vl:free"
   }
  ]
 }

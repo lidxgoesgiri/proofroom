@@ -1,6 +1,6 @@
-"""Fallback chain: BYOK Groq key, server key with the primary model, server key with the backup model. The caller
-falls back to regex when every step fails. Groq is the default provider; OpenRouter free models and local Ollama are
-alternatives."""
+"""Fallback chain: the user's own key (X-Groq-Key, X-OpenRouter-Key), the server key of the primary provider, then the
+other free provider when the server has keys for both. The caller falls back to regex when every step fails. Groq is the
+default provider; OpenRouter free models and local Ollama are alternatives."""
 
 import re
 import time
@@ -14,7 +14,8 @@ from app.platform.llm.client import Completion, LLMUnavailable, chat
 GROQ_URL = "https://api.groq.com/openai/v1"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 MAX_WAIT_S = 5.0  # a 429 with a longer retry-after moves straight to the next step
-CALL_TOKENS = 3500  # one call at most: 2,500 in + 1,000 out
+CALL_TOKENS = 4500  # one call at most: 2,500 in + 2,000 out
+MIN_OUTPUT = 600  # a reply budget below this cannot hold a useful list of facts: regex reads the lines instead
 
 # shortcut: per-instance memory of steps at their limit (step label -> epoch when usable again; BYOK and server
 # keys have separate quotas, so the label, not the model, is the key); best effort on
@@ -59,9 +60,11 @@ def model_status(labels: list[str], now: float | None = None) -> list[dict]:
 
 
 class Router:
-    def __init__(self, settings: Settings, byok: str | None = None, transport=chat, sleep=time.sleep):
+    def __init__(self, settings: Settings, byok: str | None = None, byok_openrouter: str | None = None,
+                 transport=chat, sleep=time.sleep):
         self.settings = settings
         self.byok = byok  # X-Groq-Key: a Groq key for this request only
+        self.byok_openrouter = byok_openrouter  # X-OpenRouter-Key: an OpenRouter key for this request only
         self.transport = transport
         self.sleep = sleep
         self.path: list[str] = []
@@ -72,12 +75,17 @@ class Router:
         s = self.settings
         if s.llm_provider == "ollama":
             return [Step(f"{s.ollama_url}/v1", "", s.ollama_model, f"ollama/{s.ollama_model}")]
-        out = [Step(GROQ_URL, self.byok, m, "byok/" + m.split("/")[-1]) for m in GROQ_MODELS] if self.byok else []
-        if s.llm_provider == "openrouter" and s.openrouter_api_key:
-            out += [Step(OPENROUTER_URL, s.openrouter_api_key, m, m.split("/")[-1]) for m in OPENROUTER_MODELS]
-        elif s.llm_provider == "groq" and s.groq_api_key:
-            out += [Step(GROQ_URL, s.groq_api_key, m, m.split("/")[-1]) for m in GROQ_MODELS]
-        return out
+        def groq(key: str, prefix: str = "") -> list[Step]:
+            return [Step(GROQ_URL, key, m, prefix + m.split("/")[-1]) for m in GROQ_MODELS] if key else []
+
+        def openrouter(key: str, prefix: str = "") -> list[Step]:
+            return [Step(OPENROUTER_URL, key, m, prefix + m.split("/")[-1]) for m in OPENROUTER_MODELS] if key else []
+
+        out = groq(self.byok or "", "byok/") + openrouter(self.byok_openrouter or "", "byok-or/")
+        servers = {"groq": groq(s.groq_api_key), "openrouter": openrouter(s.openrouter_api_key)}
+        primary = servers.get(s.llm_provider, [])
+        backup = [step for name, steps in servers.items() if name != s.llm_provider for step in steps]
+        return out + primary + (backup if primary else [])
 
     @property
     def mode(self) -> str:
@@ -92,7 +100,7 @@ class Router:
     def _note_quota(self, step: Step, out: Completion) -> None:
         remaining = _float(out.headers.get("x-ratelimit-remaining-tokens"))
         reset = _duration(out.headers.get("x-ratelimit-reset-tokens"))
-        if remaining is not None and remaining < CALL_TOKENS and reset and not step.label.startswith("byok/"):
+        if remaining is not None and remaining < CALL_TOKENS and reset and not step.label.startswith("byok"):
             _LIMITED[step.label] = time.time() + reset
 
     def complete(self, messages: list[dict], max_tokens: int, response_format: dict, parse: Callable[[str], Any],
@@ -104,11 +112,13 @@ class Router:
                 self.path.append(f"{step.label}:limited")
                 continue
             for attempt in (1, 2):
-                if token_cap is not None and self.tokens + input_est + max_tokens > token_cap:
-                    self.path.append("budget")  # retries never push a run past its token cap
+                # the reply gets what the run cap leaves, so a second call or a retry never pushes past it
+                budget = max_tokens if token_cap is None else min(max_tokens, token_cap - self.tokens - input_est)
+                if budget < min(MIN_OUTPUT, max_tokens):
+                    self.path.append("budget")
                     raise LLMUnavailable("token budget reached")
                 try:
-                    out = self.transport(step.url, step.key, step.model, messages, max_tokens, response_format)
+                    out = self.transport(step.url, step.key, step.model, messages, budget, response_format)
                 except LLMUnavailable as e:
                     if e.status == 429:
                         wait = e.retry_after
@@ -116,7 +126,7 @@ class Router:
                             self.path.append(f"{step.label}:429-wait")
                             self.sleep(wait)
                             continue
-                        if not step.label.startswith("byok/"):  # one user's key never blocks another user's
+                        if not step.label.startswith("byok"):  # one user's key never blocks another user's
                             _LIMITED[step.label] = time.time() + (wait or 60)
                         self.path.append(f"{step.label}:429")
                     elif e.status == 400 and attempt == 1:

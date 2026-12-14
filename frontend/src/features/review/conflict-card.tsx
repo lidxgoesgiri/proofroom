@@ -19,6 +19,7 @@ import type {
   ConflictOption,
   Decision,
   DecisionType,
+  Evidence,
   EvidenceKind,
   PreviewResult,
   RunResult,
@@ -57,6 +58,22 @@ export type CardDraft = {
   reason: string;
 };
 
+/** A number as a founder types it: "42 000", "42,000", "8,5" (French decimal comma), "1.234,5", "1,234.5". */
+export function parseFounderNumber(raw: string): number | null {
+  let s = raw.replace(/\s/g, ""); // \s covers the no-break and narrow no-break spaces of French thousands
+  if (!/^-?[\d.,]+$/.test(s)) return null;
+  const comma = s.lastIndexOf(",");
+  const dot = s.lastIndexOf(".");
+  if (comma >= 0 && dot >= 0) {
+    // both marks: the last one is the decimal separator
+    s = comma > dot ? s.replaceAll(".", "").replace(",", ".") : s.replaceAll(",", "");
+  } else if (comma >= 0) {
+    s = /^-?\d{1,3}(,\d{3})+$/.test(s) ? s.replaceAll(",", "") : s.replace(",", ".");
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
 function initialSelection(conflict: Conflict, existing?: Decision): RadioSelection {
   if (!existing) return { kind: "none" };
   if (existing.type === "choose_value") {
@@ -87,6 +104,8 @@ export function ConflictCard({
   serverMessages,
   draft,
   onDraftChange,
+  recentEvidence,
+  allDecisions,
 }: {
   run: RunResult;
   conflict: Conflict;
@@ -100,6 +119,10 @@ export function ConflictCard({
   serverMessages?: string[];
   draft?: CardDraft;
   onDraftChange?: (draft: CardDraft) => void;
+  /** Evidence the founder typed on earlier cards of this run: offered as one-click chips, never prefilled. */
+  recentEvidence?: Evidence[];
+  /** Every decision so far: the preview recomputes derived facts with them, like the export does. */
+  allDecisions?: Decision[];
 }) {
   const { reducedMotion } = useMotionMode();
   const baseId = useId();
@@ -188,8 +211,8 @@ export function ConflictCard({
       };
     }
     if (selection.kind === "enter_value") {
-      const parsed = Number(enteredValue.replaceAll(",", "").trim());
-      if (enteredValue.trim() !== "" && Number.isFinite(parsed)) {
+      const parsed = parseFounderNumber(enteredValue);
+      if (parsed !== null) {
         return {
           conflict_id: conflict.id,
           type: "enter_value",
@@ -212,7 +235,8 @@ export function ConflictCard({
     const timer = window.setTimeout(async () => {
       setPreviewLoading(true);
       try {
-        const res = await previewDecision(run, previewDraft);
+        const others = (allDecisions ?? []).filter((d) => d.conflict_id !== conflict.id);
+        const res = await previewDecision(run, previewDraft, others);
         if (!cancelled) {
           setPreview(res);
           setPreviewError(null);
@@ -236,7 +260,7 @@ export function ConflictCard({
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftSignature, run]);
+  }, [draftSignature, run, allDecisions]);
 
   const activePreview = draftSignature ? preview : null;
   const activePreviewLoading = Boolean(draftSignature) && previewLoading;
@@ -266,8 +290,8 @@ export function ConflictCard({
       numericValue = selection.option.value;
     } else if (selection.kind === "enter_value") {
       type = "enter_value";
-      const parsed = Number(enteredValue.replaceAll(",", "").trim());
-      if (enteredValue.trim() === "" || !Number.isFinite(parsed)) {
+      const parsed = parseFounderNumber(enteredValue);
+      if (parsed === null) {
         setFieldError({
           target: "value",
           message: "Enter a valid number before deciding.",
@@ -587,9 +611,9 @@ export function ConflictCard({
                         ref={valueInputRef}
                         id={enterValId}
                         name="custom_value"
-                        type="number"
-                        step="any"
+                        type="text"
                         inputMode="decimal"
+                        autoComplete="off"
                         value={enteredValue}
                         onChange={(e) => {
                           setEnteredValue(e.target.value);
@@ -773,6 +797,33 @@ export function ConflictCard({
 
             {/* Evidence & Reason Fields */}
             {selection.kind !== "defer" ? (
+              <div className="space-y-2.5">
+              {recentEvidence?.length ? (
+                <div
+                  role="group"
+                  aria-label="Reuse your earlier evidence"
+                  className="flex flex-wrap items-center gap-2 text-[12.5px]"
+                >
+                  <span className="text-muted">Reuse your earlier evidence:</span>
+                  {recentEvidence.map((ev) => (
+                    <button
+                      key={`${ev.kind}|${ev.document}`}
+                      type="button"
+                      onClick={() => {
+                        setEvidenceDoc(ev.document);
+                        setEvidenceKind(ev.kind);
+                        if (fieldError?.target === "evidence" || fieldError?.target === "kind") setFieldError(null);
+                      }}
+                      className="pr-pressable min-h-[30px] max-w-full truncate rounded-full border border-rule bg-paper px-3 text-left text-ink cursor-pointer hover:border-ink"
+                    >
+                      {ev.document}{" "}
+                      <span className="text-muted">
+                        · {EVIDENCE_KINDS.find((k) => k.value === ev.kind)?.label ?? ev.kind}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                 <div className="space-y-1.5 sm:col-span-2">
                   <label
@@ -857,6 +908,7 @@ export function ConflictCard({
                   ) : null}
                 </div>
               </div>
+              </div>
             ) : null}
 
             {/* Optional Note / Mandatory Defer Reason */}
@@ -898,7 +950,12 @@ export function ConflictCard({
               <span className="font-mono text-[12px] text-muted">
                 Recorded in the decision log
               </span>
-              <Button type="submit" variant={isDecided ? "tick" : "primary"} size="default">
+              <Button
+                type="submit"
+                variant={isDecided ? "tick" : "primary"}
+                size="default"
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+              >
                 {isDecided ? "Update decision" : "Decide"}
               </Button>
             </div>

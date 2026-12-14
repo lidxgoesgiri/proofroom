@@ -204,9 +204,9 @@ def test_input_over_budget_is_truncated_keyword_lines_first():
 
 
 def test_run_never_exceeds_the_token_cap():
-    big = ({"facts": []}, 5000, 1000)
+    big = ({"facts": []}, 6500, 500)  # leaves less than a useful reply for the second call
     ex = service.extract(*lines(), groq(FakeTransport(big, big)))
-    assert ex.tokens <= 6000 and "budget:regex" in ex.fallback_path
+    assert ex.tokens <= 7000 and "budget:regex" in ex.fallback_path
 
 
 def test_cut_reply_keeps_complete_items_and_regex_reads_the_rest():
@@ -262,3 +262,51 @@ def test_in_line_with_plan_is_an_actual_figure_and_a_keyword_never_takes_a_numbe
                    "Cash in bank at 30 September: €1.95M. Net burn for the month was €120k, in line with plan.\n"
                    "We plan to reach €100k MRR by the end of 2027.")
     assert facts == {("cash", "2026-09"): 1950000.0, ("net_burn", "2026-09"): 120000.0}
+
+
+def test_duplicate_numeric_value_with_different_units_on_same_line_is_verified():
+    line = deck_lines("## Slide 3 — Traction (October 2026)\n10 paying customers, 10% MoM growth")[0]
+    growth = Candidate(key="growth_mom", value_text="10%", period=None, line_id=line.id, quote="10% MoM growth")
+    v, why = verify(growth, {line.id: line})
+    assert v is not None, why
+    assert v.token.percent is True
+
+
+def test_router_fails_over_across_free_providers_when_both_keys_configured():
+    both = Settings(llm_provider="openrouter", openrouter_api_key="or-k", groq_api_key="gq-k")
+    limited = LLMUnavailable("429", 429, 60)
+    fake = FakeTransport(limited, limited, {"facts": [GOOD]}, {"facts": [UPD_GOOD]})
+    ex = service.extract(*lines(), Router(both, transport=fake, sleep=lambda s: None))
+    assert [(c["key"], c["model"]) for c in fake.calls[:3]] == [
+        ("or-k", OPENROUTER_MODELS[0]), ("or-k", OPENROUTER_MODELS[1]), ("gq-k", GROQ_MODELS[0])]
+    assert ex.mode == "llm" and not any(p.startswith("regex") for p in ex.fallback_path)
+
+
+def test_byok_openrouter_key_runs_first_and_never_poisons_shared_quota():
+    server = Settings(llm_provider="openrouter", openrouter_api_key="server")
+    limited = LLMUnavailable("429", 429, 60)
+    fake = FakeTransport(limited, limited, {"facts": [GOOD]}, {"facts": []})
+    ex = service.extract(*lines(), Router(server, byok_openrouter="user", transport=fake, sleep=lambda s: None))
+    assert [(c["key"], c["model"]) for c in fake.calls[:3]] == [
+        ("user", OPENROUTER_MODELS[0]), ("user", OPENROUTER_MODELS[1]), ("server", OPENROUTER_MODELS[0])]
+    assert ex.fallback_path[0].startswith("byok-or/")
+    other = FakeTransport({"facts": [GOOD]}, {"facts": []})
+    service.extract(*lines(), Router(server, byok_openrouter="someone-else", transport=other, sleep=lambda s: None))
+    assert (other.calls[0]["key"], other.calls[0]["model"]) == ("someone-else", OPENROUTER_MODELS[0])
+
+
+def test_second_call_uses_the_tokens_left_instead_of_falling_back_to_regex():
+    fake = FakeTransport(({"facts": [GOOD]}, 5000, 800), {"facts": [UPD_GOOD]})
+    ex = service.extract(*lines(), groq(fake))
+    assert "budget:regex" not in ex.fallback_path and len(fake.calls) == 2
+    assert 600 <= fake.calls[1]["max_tokens"] < service.OUTPUT_BUDGET
+    assert {f.fact: f.extracted_by for f in ex.facts}["mrr"].startswith("llm:")
+
+
+def test_json_retry_fits_in_the_tokens_left():
+    fake = FakeTransport(("not json", 2500, 1000), {"facts": [GOOD]})
+    router = groq(fake)
+    reply = router.complete([{"role": "user", "content": "x"}], service.OUTPUT_BUDGET, {}, service.parse,
+                            input_est=2400, token_cap=service.RUN_TOKEN_CAP)
+    assert [c.key for c in reply.candidates] == ["arr"]
+    assert fake.calls[1]["max_tokens"] == service.RUN_TOKEN_CAP - 3500 - 2400

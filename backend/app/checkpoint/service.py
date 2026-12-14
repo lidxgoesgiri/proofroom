@@ -90,7 +90,11 @@ def preview(req: PreviewRequest, secret: str) -> PreviewResult:
         raise ProblemError(400, "unknown-conflict", "Unknown conflict", "This conflict is not in the run.",
                            unknown=[req.decision.conflict_id])
     value = resolved_value(conflict, req.decision)
-    derived = impact.derived_facts(req.run.facts, conflict.fact, conflict.as_of, value) if value is not None else []
+    known = {c.id for c in conflicts}
+    others = {d.conflict_id: d for d in req.decisions if d.conflict_id in known and d.conflict_id != conflict.id}
+    decided = report.overrides(conflicts, others)  # same inputs the export uses, so preview and export agree
+    derived = (impact.derived_facts(req.run.facts, conflict.fact, conflict.as_of, value, decided)
+               if value is not None else [])
     return PreviewResult(resolved_value=value, affected_facts=derived,
                          documents_to_fix=impact.documents_to_fix(req.run.facts, conflict, value, derived))
 

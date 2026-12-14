@@ -289,7 +289,7 @@ export function CapabilitiesBento() {
                 data-bento-row
                 className="flex items-center justify-between font-mono text-[11.5px] text-muted will-change-transform"
               >
-                <span>Max 2 calls · 7,000 tokens</span>
+                <span>Max 2 calls · 7,500 tokens</span>
                 <span>Regex fallback built in</span>
               </div>
             </div>

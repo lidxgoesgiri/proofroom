@@ -37,7 +37,7 @@ def install(app: FastAPI, settings: Settings) -> None:
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "X-Groq-Key", "X-Request-Id"],
+        allow_headers=["Content-Type", "X-Groq-Key", "X-OpenRouter-Key", "X-Request-Id"],
         expose_headers=["X-Request-Id"],
     )
 

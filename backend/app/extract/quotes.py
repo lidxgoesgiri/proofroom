@@ -62,6 +62,16 @@ def _same(a: float, b: float) -> bool:
     return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
 
 
+def _line_token(line: Line, quote: str, q: Token) -> Token:
+    """The quoted number as the line writes it: the one inside the quoted span, else the first with the same value
+    and units, else the first with the same value. "10 customers, 10% growth" has two tens."""
+    same = [t for t in find_tokens(line.text) if _same(t.value, q.value)]
+    at = re.search(re.escape(quote.strip()), line.text, re.I)
+    inside = [t for t in same if at and at.start() <= t.start < at.end()]
+    units = [t for t in same if (t.currency, t.percent, t.months) == (q.currency, q.percent, q.months)]
+    return (inside or units or same or [q])[0]
+
+
 def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
     """(verified fact, "") when all four checks pass, else (None, reason)."""
     line = lines.get(c.line_id)
@@ -79,8 +89,7 @@ def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
     if not in_quote:
         return None, "value not in quote"
     # take the token from the line itself, so units and "/yr" hints come from the document, not the model
-    token = next((t for t in find_tokens(line.text) if _same(t.value, in_quote[0].value)), in_quote[0])
-    token, column = with_column_unit(line, token)
+    token, column = with_column_unit(line, _line_token(line, c.quote, in_quote[0]))
     # 3. unit: percent, months, EUR or a plain count, as the fact requires
     if not kind_ok(CATALOG[c.key][0], token):
         return None, "unit does not fit the fact"
