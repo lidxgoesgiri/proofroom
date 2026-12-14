@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
-import { ConflictCard } from "@/features/review/conflict-card";
+import { ConflictCard, parseFounderNumber } from "@/features/review/conflict-card";
 import { ApiProblemError, previewDecision } from "@/lib/api/client";
-import type { Conflict, RunResult } from "@/lib/api/types";
+import type { Conflict, Decision, RunResult } from "@/lib/api/types";
 
 vi.mock("@/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/client")>()),
@@ -331,5 +331,84 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
     expect(screen.getByLabelText(/Supporting evidence/i)).toHaveValue("Stripe export, Oct 2026");
     await user.selectOptions(screen.getByLabelText(/Evidence type/i), "accounting");
     expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ evidenceKind: "accounting" }));
+  });
+
+  it("parses French decimal comma (8,5 -> 8.5) in Enter another value", async () => {
+    expect([" 42 000 ", "42\u202f000", "42,000", "8,5", "42.5", "1.234,5", "1,234.5", "-5"].map(parseFounderNumber))
+      .toEqual([42000, 42000, 42000, 8.5, 42.5, 1234.5, 1234.5, -5]);
+    expect(["", "abc", "4,2,1"].map(parseFounderNumber)).toEqual([null, null, null]);
+
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard run={mockRun} conflict={mockConflict} isOpen onToggleOpen={() => {}} onDecide={onDecide} />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getByLabelText(/Enter another value/i));
+    await user.type(screen.getByLabelText(/Custom value/i), "8,5");
+    await user.type(screen.getByLabelText(/Supporting evidence/i), "Board pack, Oct 2026");
+    await user.selectOptions(screen.getByLabelText(/Evidence type/i), "other");
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+
+    expect(onDecide).toHaveBeenCalledWith(expect.objectContaining({ type: "enter_value", value: 8.5 }));
+  });
+
+  it("shows recent evidence chips authored by the founder and fills document+kind only when clicked (never preselected)", async () => {
+    const user = userEvent.setup();
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+          recentEvidence={[{ document: "Stripe export, Oct 2026", kind: "accounting" }]}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    const evidence = screen.getByLabelText(/Supporting evidence/i);
+    const kind = screen.getByLabelText(/Evidence type/i);
+    expect(evidence).toHaveValue("");
+    expect(kind).toHaveValue("");
+
+    await user.click(screen.getByRole("button", { name: /Stripe export, Oct 2026/i }));
+    expect(evidence).toHaveValue("Stripe export, Oct 2026");
+    expect(kind).toHaveValue("accounting");
+  });
+
+  it("passes active session decisions to previewDecision", async () => {
+    const user = userEvent.setup();
+    const other: Decision = {
+      conflict_id: "C-03",
+      type: "choose_value",
+      chosen_fact: "financial_model.csv#2026-10:net_burn",
+      value: 60000,
+      evidence: { document: "Bank statement, Oct 2026", kind: "bank" },
+    };
+    vi.mocked(previewDecision).mockClear();
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+          allDecisions={[other]}
+        />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getAllByRole("radio")[1]);
+    await vi.waitFor(() => expect(previewDecision).toHaveBeenCalled());
+    expect(vi.mocked(previewDecision).mock.calls.at(-1)).toEqual([
+      mockRun,
+      expect.objectContaining({ conflict_id: "C-06", value: 504000 }),
+      [other],
+    ]);
   });
 });

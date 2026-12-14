@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -22,7 +23,7 @@ import {
   runDemoDataRoom,
 } from "@/lib/api/client";
 import { formatFactName, formatPeriod, formatTimestamp, runNotice } from "@/lib/api/format";
-import type { CheckpointProblem, Decision, Problem } from "@/lib/api/types";
+import type { CheckpointProblem, Decision, Evidence, Problem } from "@/lib/api/types";
 import {
   confirmNewRun,
   getEmptyDecisionsSnapshot,
@@ -39,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { ConflictCard, type CardDraft } from "@/features/review/conflict-card";
 import { ExportGate } from "@/features/review/export-gate";
 import { FactsLedger } from "@/features/review/facts-ledger";
+import { reviewShortcut } from "@/features/review/shortcuts";
 
 type FilterTab = "all" | "critical" | "warning" | "open" | "decided";
 
@@ -189,6 +191,29 @@ export function ReviewWorkspace() {
 
   // Unsaved card input per conflict, so moving to another card and back keeps what was typed.
   const [drafts] = useState(() => new Map<string, CardDraft>());
+  const activeId = activeConflict?.id;
+  const handleDraftChange = useCallback(
+    (d: CardDraft) => {
+      if (activeId) drafts.set(activeId, d);
+    },
+    [drafts, activeId],
+  );
+
+  const decisionList = useMemo(() => Object.values(decisions), [decisions]);
+  // Evidence the founder already typed in this run, newest first: offered as chips, never prefilled.
+  const recentEvidence = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Evidence[] = [];
+    for (const d of [...decisionList].sort((a, b) => (b.decided_at ?? "").localeCompare(a.decided_at ?? ""))) {
+      const ev = d.evidence;
+      const key = ev ? `${ev.kind}|${ev.document.trim()}` : "";
+      if (ev?.document.trim() && !seen.has(key)) {
+        seen.add(key);
+        out.push(ev);
+      }
+    }
+    return out.slice(0, 3);
+  }, [decisionList]);
 
   const handleDecide = useCallback(
     (decision: Decision) => {
@@ -284,12 +309,31 @@ export function ReviewWorkspace() {
 
   const notice = run ? runNotice(run.usage) : null;
 
-  const handleStepConflict = (delta: -1 | 1) => {
-    if (filteredConflicts.length === 0 || activeIndex < 0) return;
-    const nextIdx =
-      (activeIndex + delta + filteredConflicts.length) % filteredConflicts.length;
-    setSelectedConflictId(filteredConflicts[nextIdx].id);
-  };
+  const handleStepConflict = useCallback(
+    (delta: -1 | 1) => {
+      if (filteredConflicts.length === 0 || activeIndex < 0) return;
+      const nextIdx =
+        (activeIndex + delta + filteredConflicts.length) % filteredConflicts.length;
+      setSelectedConflictId(filteredConflicts[nextIdx].id);
+    },
+    [filteredConflicts, activeIndex],
+  );
+
+  // Alt+←/→ moves between conflicts; Ctrl/⌘+Enter submits the open card, which still validates everything.
+  useEffect(() => {
+    if (!run || viewMode !== "decide") return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const inTextField = Boolean(el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)));
+      const action = reviewShortcut(e, inTextField);
+      if (!action) return;
+      e.preventDefault();
+      if (action === "decide") inspectorCardRef.current?.querySelector("form")?.requestSubmit();
+      else handleStepConflict(action === "next" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [run, viewMode, handleStepConflict]);
 
   return (
     <div className="flex flex-1 flex-col bg-sheet text-ink">
@@ -594,6 +638,9 @@ export function ReviewWorkspace() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-mono text-[12px] tabular-nums text-muted">
                             Inspecting {activeIndex + 1} of {filteredConflicts.length}
+                            <span className="hidden md:inline">
+                              {" "}· Alt+← / Alt+→ to move · Ctrl+Enter or ⌘+Enter to decide
+                            </span>
                           </span>
                           <div className="flex items-center gap-2">
                             <Button
@@ -601,6 +648,7 @@ export function ReviewWorkspace() {
                               size="sm"
                               onClick={() => handleStepConflict(-1)}
                               disabled={filteredConflicts.length <= 1}
+                              aria-keyshortcuts="Alt+ArrowLeft"
                             >
                               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Previous</span>
@@ -610,6 +658,7 @@ export function ReviewWorkspace() {
                               size="sm"
                               onClick={() => handleStepConflict(1)}
                               disabled={filteredConflicts.length <= 1}
+                              aria-keyshortcuts="Alt+ArrowRight"
                             >
                               <span>Next</span>
                               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -620,7 +669,9 @@ export function ReviewWorkspace() {
                         <ConflictCard
                           key={activeConflict.id}
                           draft={drafts.get(activeConflict.id)}
-                          onDraftChange={(d) => drafts.set(activeConflict.id, d)}
+                          onDraftChange={handleDraftChange}
+                          recentEvidence={recentEvidence}
+                          allDecisions={decisionList}
                           mode="inspector"
                           run={run}
                           conflict={activeConflict}
