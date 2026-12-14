@@ -5,7 +5,7 @@ import io
 import re
 from dataclasses import dataclass
 
-from app.extract.keywords import any_fact
+from app.extract.keywords import spans
 from app.normalize.money import find_tokens, parse_number
 from app.normalize.period import first_month, to_month
 from app.platform.apperr import ProblemError
@@ -334,14 +334,24 @@ def pdf_text(data: bytes) -> tuple[str, list[int]]:
     return "\n".join(f"## Slide {i}\n{_kpi_labels(t)}" for i, t in enumerate(pages, start=1)), empty
 
 
+def _bare_value(line: str) -> bool:
+    """One number with its unit and nothing else ("€42k", "98", "9.6 months")."""
+    toks = find_tokens(line)
+    rest = line.replace(toks[0].text, "", 1) if len(toks) == 1 else "x"
+    return not re.search(r"[^\W\d_]", rest)
+
+
 def _kpi_labels(page: str) -> str:
     """A KPI card prints its label above its value ("MRR" then "€42k"): join them into one line, "MRR: €42k", so
-    the value keeps its fact name. Only a short label without numbers, above a value line that names no fact."""
+    the value keeps its fact name. Only one short fact label above one bare value, and never right after a bare value:
+    there the label is the caption under that number ("€42k" then "MRR") and the next number is another card's.
+    A missed card costs a fact; a wrong join would show a number under the wrong name."""
     rows, out, i = page.splitlines(), [], 0
     while i < len(rows):
         label, value = rows[i].strip(), rows[i + 1].strip() if i + 1 < len(rows) else ""
-        if (0 < len(label) <= 40 and not find_tokens(label) and any_fact(label)
-                and find_tokens(value) and not any_fact(value)):
+        caption = bool(out) and _bare_value(out[-1].strip())
+        if (0 < len(label) <= 40 and not find_tokens(label) and len(spans(label)) == 1 and _bare_value(value)
+                and not caption):
             out.append(f"{label}: {value}")
             i += 2
         else:

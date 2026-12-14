@@ -404,3 +404,15 @@ def test_demo_cap_table_lists_unconverted_bsa_air_in_not_checked():
     for run in (live, recorded):
         notes = [n for n in run["not_checked"] if "Kestrel Ventures" in n]
         assert len(notes) == 1 and "BSA AIR" in notes[0] and "250,000" in notes[0]
+
+
+def test_pdf_kpi_labels_join_only_a_lone_label_above_a_lone_value():
+    from app.run.ingest import pdf_text
+    from app.testkit.pdf import text_pdf
+
+    above, _ = pdf_text(text_pdf([["MRR", "€42k", "ARR", "€380k"]]))
+    assert "MRR: €42k" in above and "ARR: €380k" in above
+    below, _ = pdf_text(text_pdf([["€42k", "MRR", "€380k", "ARR"]]))  # caption under its number
+    assert ":" not in below, "a caption under a number must not take the next card's number"
+    tiles, _ = pdf_text(text_pdf([["MRR ARR Customers", "€42k €380k 98"]]))  # tiles side by side
+    assert ":" not in tiles
