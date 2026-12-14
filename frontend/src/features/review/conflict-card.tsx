@@ -75,6 +75,33 @@ export function parseFounderNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** An example in the card's own unit, so a percentage field never suggests a euro amount. */
+export function placeholderForUnit(unit: string, fact: string): string {
+  if (unit === "%") return fact === "option_pool" ? "10.0" : fact === "growth_mom" ? "8.0" : "66.7";
+  if (unit === "people") return "14";
+  if (unit === "customers") return "98";
+  if (unit === "months") return "12.0";
+  if (unit === "shares") return "12000000";
+  if (fact === "arpa") return "420";
+  return unit === "EUR/month" ? "42000" : "504000";
+}
+
+/** What the founder has picked so far, in place of "No default selected" once there is a pick. */
+function selectionLabel(selection: RadioSelection, entered: number | null, unit: string): string {
+  switch (selection.kind) {
+    case "option":
+      return `Selected: ${formatValue(selection.option.value, unit)}`;
+    case "enter_value":
+      return `Selected: ${entered === null ? "another value" : formatValue(entered, unit)}`;
+    case "definition_difference":
+      return "Selected: definition difference";
+    case "defer":
+      return "Selected: defer";
+    default:
+      return "No default selected";
+  }
+}
+
 function initialSelection(conflict: Conflict, existing?: Decision): RadioSelection {
   if (!existing) return { kind: "none" };
   if (existing.type === "choose_value") {
@@ -515,7 +542,9 @@ export function ConflictCard({
               {" — "}
               {formatRuleDescription(conflict.rule)}
             </p>
-            <span className="font-mono text-[11.5px] text-muted">No default selected</span>
+            <span data-testid="selection-state" className="font-mono text-[11.5px] text-muted">
+              {isDeferred ? "Deferred" : isDecided ? "Decided" : selectionLabel(selection, enteredNumber, conflict.unit)}
+            </span>
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-6">
@@ -573,6 +602,11 @@ export function ConflictCard({
                               <span className="font-mono tabular-nums text-ink">
                                 Computed: {opt.formula}
                               </span>
+                            ) : opt.formula ? (
+                              // a cap table ratio or sum: code computed it from rows, nobody wrote it down
+                              <span className="font-mono tabular-nums text-ink">
+                                Computed from {opt.doc}: {opt.formula}
+                              </span>
                             ) : (
                               <span className="flex items-start gap-1.5">
                                 <QuoteVerifiedMark className="mt-0.5 h-3.5 w-3.5" />
@@ -619,6 +653,7 @@ export function ConflictCard({
                       <label htmlFor={enterValId} className="sr-only">
                         Custom value in {conflict.unit}
                       </label>
+                      <div className="flex items-center gap-2">
                       <input
                         ref={valueInputRef}
                         id={enterValId}
@@ -631,7 +666,7 @@ export function ConflictCard({
                           setEnteredValue(e.target.value);
                           if (fieldError?.target === "value") setFieldError(null);
                         }}
-                        placeholder="504000"
+                        placeholder={placeholderForUnit(conflict.unit, conflict.fact)}
                         aria-invalid={fieldError?.target === "value" || enteredProblem ? "true" : undefined}
                         aria-describedby={
                           fieldError?.target === "value" || enteredProblem ? `${enterValId}-message` : undefined
@@ -640,6 +675,14 @@ export function ConflictCard({
                           fieldError?.target === "value" || enteredProblem ? "border-redline" : "border-rule-strong"
                         }`}
                       />
+                      <span
+                        data-testid="custom-value-unit"
+                        aria-hidden="true"
+                        className="shrink-0 font-mono text-[13px] text-muted"
+                      >
+                        {conflict.unit}
+                      </span>
+                      </div>
                       {fieldError?.target === "value" ? (
                         <p
                           id={`${enterValId}-message`}

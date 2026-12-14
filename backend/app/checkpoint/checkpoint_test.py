@@ -269,6 +269,7 @@ def test_choosing_total_row_shares_flags_inconsistent_old_ratios_and_fixes_cap_t
     assert r.status_code == 422, r.json()
     assert_matches("/api/v1/exports", "post", r)
     assert r.json()["title"] == "Decisions disagree"
+    assert "66.67% vs 66.12%" in r.json()["detail"]  # ratios over 12,000,000 vs over 12,100,000
     messages = {i["conflict_id"]: i["messages"] for i in r.json()["invalid_decisions"]}
     assert set(messages) == {shares["id"], founders["id"]}  # 10.0% vs 9.92% option pool stays within 0.1 pt
     assert any("deck.md (Slide 7)" in m for m in messages[founders["id"]])  # the deck states ownership a month earlier

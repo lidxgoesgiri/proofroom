@@ -49,9 +49,13 @@ test.describe("v2 Obsidian & Alabaster redesign: route separation, InteractiveGr
 
     // Test interactive founder checkpoint inside preview window (triggers Rough Notation underline + strike-through)
     await expect(preview.getByText("Export gate locked")).toBeVisible();
+    const pickState = preview.getByTestId("hero-selection-state");
+    await expect(pickState).toHaveText("No default selected");
     await preview.getByRole("button", { name: /10\.9 mo/i }).click();
+    await expect(pickState).toHaveText("Selected: 10.9 mo");
     await preview.getByLabel(/Attach evidence: Qonto bank statement/i).check();
     await expect(preview.getByText("Decision verified")).toBeVisible();
+    await expect(pickState).toHaveText("Decided");
     await expect(preview.locator("svg.rough-annotation")).toHaveCount(2);
 
     // Scroll scrubbing advances AuditScrubSection stages from 0 -> 2 and supports interactive scenario switching

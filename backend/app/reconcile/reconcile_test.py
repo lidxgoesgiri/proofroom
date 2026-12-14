@@ -1,7 +1,10 @@
 import pytest
 
 from app.reconcile.engine import reconcile
+from app.reconcile.rules import fmt
+from app.run.ingest import parse_cap_table
 from app.run.model import CATALOG, Fact, Source
+from app.run.service import demo_documents
 
 
 def fact(doc: str, key: str, value: float, as_of: str | None = "2026-10", loc: str = "x") -> Fact:
@@ -104,3 +107,19 @@ def test_disabled_rule_is_skipped(disabled):
 def test_ids_are_deterministic():
     facts = [fact(M, "mrr", 42000), fact(D, "arr", 380000), fact(M, "headcount", 4), fact(D, "headcount", 5)]
     assert [c.id for c in reconcile(facts)] == [c.id for c in reconcile(list(facts))] == ["C-01", "C-02"]
+
+
+def test_fmt_percent_matches_two_decimals_when_needed():
+    assert fmt(66.666667, "%") == "66.67%"  # the cap table's exact ratio, as the review screen shows it
+    assert fmt(68.0, "%") == "68.0%"
+    assert fmt(66.7, "%") == "66.7%"
+
+
+def test_computed_cap_table_figures_carry_their_formula():
+    cap = parse_cap_table(demo_documents().cap_table)  # holder rows sum to 12,000,000; the TOTAL row says 12,100,000
+    cards = {c.fact: c for c in reconcile(cap + [fact(D, "founder_ownership", 68, None), fact(D, "option_pool", 12)])}
+    founders = {o.doc: o for o in cards["founder_ownership"].options}
+    assert founders[CAP].formula == "Founder shares divided by fully diluted shares" and not founders[CAP].derived
+    assert founders[D].formula is None  # a deck figure is a verbatim quote
+    total_row = next(o for o in cards["fully_diluted_shares"].options if not o.derived)
+    assert total_row.formula is None  # the TOTAL row cell is read as written

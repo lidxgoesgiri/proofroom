@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -440,6 +441,93 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
     expect(alert).toHaveTextContent("Decision conflict");
     expect(alert).toHaveTextContent(message);
     expect(onClashesChange).toHaveBeenLastCalledWith(["C-06", "C-02"]);
+  });
+
+  it("suggests a value in the card's own unit and shows the unit beside the field", async () => {
+    const user = userEvent.setup();
+    const ownership: Conflict = { ...mockConflict, fact: "founder_ownership", unit: "%" };
+    const { unmount } = render(
+      <MotionPreferencesProvider>
+        <ConflictCard run={mockRun} conflict={ownership} isOpen onToggleOpen={() => {}} onDecide={() => {}} />
+      </MotionPreferencesProvider>,
+    );
+    await user.click(screen.getByLabelText(/Enter another value/i));
+    expect(screen.getByLabelText(/Custom value/i)).toHaveAttribute("placeholder", "66.7");
+    expect(screen.getByTestId("custom-value-unit")).toHaveTextContent("%");
+    unmount();
+
+    const shares: Conflict = { ...mockConflict, fact: "fully_diluted_shares", unit: "shares" };
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard run={mockRun} conflict={shares} isOpen onToggleOpen={() => {}} onDecide={() => {}} />
+      </MotionPreferencesProvider>,
+    );
+    await user.click(screen.getByLabelText(/Enter another value/i));
+    expect(screen.getByLabelText(/Custom value/i)).toHaveAttribute("placeholder", "12000000");
+    expect(screen.getByTestId("custom-value-unit")).toHaveTextContent("shares");
+  });
+
+  it("says what is selected instead of No default selected, then Decided", async () => {
+    const user = userEvent.setup();
+    // jsdom has no SVG geometry; the decided tick mark measures its stroke to animate it
+    Object.defineProperty(SVGElement.prototype, "getTotalLength", { configurable: true, value: () => 100 });
+    function Decidable() {
+      const [decision, setDecision] = useState<Decision | undefined>();
+      return (
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          decision={decision}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={setDecision}
+        />
+      );
+    }
+    render(
+      <MotionPreferencesProvider>
+        <Decidable />
+      </MotionPreferencesProvider>,
+    );
+
+    const state = screen.getByTestId("selection-state");
+    expect(state).toHaveTextContent("No default selected");
+    await user.click(screen.getAllByRole("radio")[1]);
+    expect(state).toHaveTextContent("Selected: €504,000");
+    await user.type(screen.getByLabelText(/Supporting evidence/i), "Stripe billing export, Oct 2026");
+    await user.selectOptions(screen.getByLabelText(/Evidence type/i), "accounting");
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+    expect(screen.getByTestId("selection-state")).toHaveTextContent("Decided");
+  });
+
+  it("shows a cap table ratio as the formula it was computed with, not as a verbatim quote", () => {
+    const formula = "Founder shares divided by fully diluted shares";
+    const ownership: Conflict = {
+      ...mockConflict,
+      fact: "founder_ownership",
+      unit: "%",
+      options: [
+        {
+          fact_id: "cap_table.csv#sum:founder_ownership",
+          doc: "cap_table.csv",
+          location: "cap_table.csv!D2:D7 (founder rows / total)",
+          quote: formula,
+          value: 66.666667,
+          derived: false,
+          formula,
+        },
+        { ...mockConflict.options[0], quote: "Founders hold 66.7%", value: 66.7 },
+      ],
+    };
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard run={mockRun} conflict={ownership} isOpen onToggleOpen={() => {}} onDecide={() => {}} />
+      </MotionPreferencesProvider>,
+    );
+
+    expect(screen.getByText(`Computed from cap_table.csv: ${formula}`)).toBeInTheDocument();
+    expect(screen.queryByText(`“${formula}”`)).not.toBeInTheDocument();
+    expect(screen.getByText("“Founders hold 66.7%”")).toBeInTheDocument();
   });
 
   it("rejects an impossible percentage with a specific message and never previews it", async () => {

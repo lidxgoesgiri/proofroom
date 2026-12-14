@@ -157,6 +157,15 @@ const SCRUB_HEADING_SEGMENTS: KineticSegment[] = [
   },
 ];
 
+/** The variance readout: no figure is claimed before the check has run. */
+export function varianceReadout(
+  fraction: number,
+  c: { varianceTarget: number; varianceSuffix: string; toleranceLabel: string },
+): string {
+  if (fraction === 0) return `Awaiting check (${c.toleranceLabel})`;
+  return `${(c.varianceTarget * fraction).toFixed(1)}${c.varianceSuffix} variance (${c.toleranceLabel})`;
+}
+
 /**
  * Interactive pinned scroll-scrubbed walkthrough on desktop (`>= 1024px`).
  * Combines GSAP ScrollTrigger scrub physics, word-by-word progressive quote illumination,
@@ -295,7 +304,6 @@ export function AuditScrubSection() {
   const varianceFraction = finalReadouts
     ? 1
     : Math.min(1, Math.max(0, (progress - 0.2) / 0.22));
-  const liveVariance = (activeCase.varianceTarget * varianceFraction).toFixed(1);
 
   // immediate for the slider: a held arrow key must not queue behind a 0.9 s glide.
   const jumpToProgress = (targetProgress: number, immediate = false) => {
@@ -483,7 +491,7 @@ export function AuditScrubSection() {
                     <span className="inline-flex items-center gap-1 font-mono text-[11.5px] tabular-nums text-tick">
                       <QuoteVerifiedMark className="text-tick" />
                       <span>
-                        {quotesCheckedLive} / {activeCase.quotesTotal} verified
+                        {quotesCheckedLive} / {activeCase.quotesTotal} run quotes verified
                       </span>
                     </span>
                   </div>
@@ -559,8 +567,7 @@ export function AuditScrubSection() {
                       <span>Python check · {activeCase.rule}</span>
                     </span>
                     <span className="font-mono text-[11.5px] text-redline tabular-nums">
-                      {liveVariance}
-                      {activeCase.varianceSuffix} variance ({activeCase.toleranceLabel})
+                      {varianceReadout(varianceFraction, activeCase)}
                     </span>
                   </div>
 

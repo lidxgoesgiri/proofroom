@@ -578,7 +578,9 @@ export function HeroSection({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[13px] font-semibold text-ink">Founder checkpoint</p>
-                    <span className="text-[11.5px] text-muted">No default selected</span>
+                    <span data-testid="hero-selection-state" className="text-[11.5px] text-muted">
+                      {isVerified ? "Decided" : chosenOption ? `Selected: ${chosenOption.value}` : "No default selected"}
+                    </span>
                   </div>
 
                   {/* Interactive value picker */}

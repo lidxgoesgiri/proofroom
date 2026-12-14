@@ -11,6 +11,8 @@ MODEL = "financial_model.csv"
 CAP = "cap_table.csv"
 TIME_SERIES = [k for k, (_, _, structural) in CATALOG.items() if not structural and k != "arpa"]
 CAP_RULE_KEYS = {"option_pool", "round_size", "pre_money"}  # deck vs cap table goes through dedicated rules
+# Cap table figures computed from rows (sums and ratios): shown with their formula, never as a verbatim quote.
+CAP_COMPUTED = {"fully_diluted_shares", "founder_ownership", "option_pool", "round_size", "pre_money"}
 
 Draft = dict  # a Conflict without its id; the engine numbers them
 
@@ -19,7 +21,8 @@ def fmt(value: float, unit: str) -> str:
     if unit.startswith("EUR"):
         return f"{'−' if value < 0 else ''}€{abs(value):,.0f}"  # −€45,600, not €-45,600
     if unit == "%":
-        return f"{value:.1f}%"
+        text = f"{value:.2f}"  # 66.67%, 68.0%: two decimals only when they matter, like the review screen
+        return f"{text[:-1] if text.endswith('0') else text}%"
     if unit == "months":
         return f"{value:.1f} months"
     return f"{value:,.0f}"
@@ -50,8 +53,9 @@ def _doc_order(doc: str) -> tuple[int, str]:
 
 
 def option(f: Fact) -> Option:
+    computed = f.source.doc == CAP and f.extracted_by == "code:csv" and f.fact in CAP_COMPUTED
     return Option(fact_id=f.id, doc=f.source.doc, location=f.source.location, quote=f.source.quote,
-                  value=f.value)
+                  value=f.value, formula=f.source.quote if computed else None)
 
 
 def derived(anchor: Fact, value: float, formula: str) -> Option:
