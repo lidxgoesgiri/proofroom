@@ -242,6 +242,169 @@ test.describe("Report toast, page titles and 404 (BUG-008, BUG-011)", () => {
   });
 });
 
+const guardRun = {
+  ...reportRun,
+  run_id: "run_e2e03",
+  conflicts: [
+    {
+      id: "C-01",
+      rule: "SAME_FACT_DIFF",
+      severity: "critical",
+      fact: "founder_ownership",
+      unit: "%",
+      as_of: null,
+      facts: ["cap_table.csv#sum:founder_ownership", "updates/2026-11.md#2026-11:l13:founder_ownership"],
+      options: [
+        {
+          fact_id: "cap_table.csv#sum:founder_ownership",
+          doc: "cap_table.csv",
+          location: "cap_table.csv!D2:D7 (founder rows / total)",
+          quote: "Founder shares divided by fully diluted shares",
+          value: 66.666667,
+          derived: false,
+          formula: "Founder shares divided by fully diluted shares",
+        },
+        {
+          fact_id: "updates/2026-11.md#2026-11:l13:founder_ownership",
+          doc: "updates/2026-11.md",
+          location: "Line 13",
+          quote: "Founders hold 68% fully diluted.",
+          value: 68,
+          derived: false,
+          formula: null,
+        },
+      ],
+      detail: "66.67% (cap_table.csv) vs 68.0% (updates/2026-11.md, Line 13)",
+    },
+    {
+      id: "C-08",
+      rule: "OWNERSHIP_SUM",
+      severity: "critical",
+      fact: "fully_diluted_shares",
+      unit: "shares",
+      as_of: "2026-11",
+      facts: ["cap_table.csv#row-8:declared_total_shares", "cap_table.csv#sum:fully_diluted_shares"],
+      options: [
+        {
+          fact_id: "cap_table.csv#row-8:declared_total_shares",
+          doc: "cap_table.csv",
+          location: "cap_table.csv!D8 (total row)",
+          quote: "12100000",
+          value: 12100000,
+          derived: false,
+          formula: null,
+        },
+        {
+          fact_id: "cap_table.csv#sum:fully_diluted_shares",
+          doc: "cap_table.csv",
+          location: "cap_table.csv!D2:D7 (sum)",
+          quote: "Sum of shares: 12,000,000",
+          value: 12000000,
+          derived: true,
+          formula: "sum of holder rows = 12,000,000",
+        },
+      ],
+      detail: "Holder rows sum to 12,000,000 shares but the total row says 12,100,000",
+    },
+  ],
+};
+
+test.describe("Review guards (BUG-001, BUG-003)", () => {
+  test("an impossible percentage is refused before any preview, and a 422 lists every rejected decision", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-desktop", "Desktop review");
+
+    let previewCalls = 0;
+    await page.route("**/api/v1/runs/preview", async (route) => {
+      previewCalls += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ resolved_value: 1, affected_facts: [], documents_to_fix: [], clashes: [] }),
+      });
+    });
+    const owners = "C-08 and C-01 give cap_table.csv (cap_table.csv!D2:D7 (founder rows / total)) different values: 66.67% vs 66.12%.";
+    const deck = "C-08 and C-01 give deck.md (Slide 7) different values: 66.12% vs 66.7%.";
+    await page.route("**/api/v1/exports", async (route) => {
+      await route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "/problems/checkpoint-incomplete",
+          title: "Decisions disagree",
+          status: 422,
+          detail: `${owners} Change one of these decisions, then export. 1 more figure(s) have the same problem.`,
+          undecided_critical: [],
+          missing_evidence: [],
+          invalid_decisions: [
+            { conflict_id: "C-08", messages: [owners, deck] },
+            { conflict_id: "C-01", messages: [owners, deck] },
+          ],
+        }),
+      });
+    });
+    await page.addInitScript((runData) => {
+      window.sessionStorage.setItem("proofroom:active-run", JSON.stringify(runData));
+      window.sessionStorage.setItem("proofroom:active-decisions", JSON.stringify({}));
+    }, guardRun);
+    await page.goto("/review", { waitUntil: "networkidle" });
+
+    const ownership = page.locator("#conflict-C-01");
+    await ownership.getByLabel(/Enter another value/i).check();
+    await ownership.getByLabel(/Custom value/i).fill("-5");
+    await expect(ownership.getByText("Percentage must be between 0 and 100")).toBeVisible();
+    await page.waitForTimeout(600); // past the preview debounce
+    expect(previewCalls).toBe(0);
+
+    const decide = async (cardId: string, optionIndex: number) => {
+      const card = page.locator(`#conflict-${cardId}`);
+      await card.getByRole("radio").nth(optionIndex).check();
+      await card.getByLabel(/Supporting evidence/i).fill("Share register, 30 Nov 2026");
+      await card.getByLabel(/Evidence type/i).selectOption("legal");
+      await card.getByRole("button", { name: /^Decide$/i }).click();
+    };
+    await decide("C-01", 0);
+    await decide("C-08", 0);
+    await page.getByTestId("export-button").click();
+
+    const banner = page.getByTestId("export-gate-problem");
+    await expect(banner).toContainText("Decisions disagree");
+    await expect(banner).toContainText("deck.md (Slide 7)"); // beyond the first figure the detail names
+    await expect(banner.getByRole("button", { name: "Go to C-08" })).toBeVisible();
+    await expect(page.locator('[data-conflict-card="C-08"][data-clash="true"]')).toBeVisible();
+    await banner.getByRole("button", { name: "Go to C-01" }).click();
+    await expect(page.locator("#conflict-C-01")).toBeFocused();
+  });
+});
+
+test.describe("Every route at every width: no CSP violation, no horizontal overflow (TECH-02, BUG-002)", () => {
+  for (const width of [375, 390, 768, 1024, 1366]) {
+    test(`${width}px`, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium-desktop", "Sets its own viewport");
+
+      const problems: string[] = [];
+      page.on("console", (msg) => {
+        if (msg.type() === "error") problems.push(msg.text());
+      });
+      page.on("pageerror", (err) => problems.push(err.message));
+      await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (e) => {
+          console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
+        });
+      });
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ["/", "/workspace", "/review", "/report", "/does-not-exist"]) {
+        await page.goto(path, { waitUntil: "networkidle" });
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(1);
+      }
+      // the 404 route's own document answers 404, which Chrome logs as a failed resource
+      expect(problems.filter((p) => !p.includes("status of 404"))).toEqual([]);
+    });
+  }
+});
+
 test.describe("Review Master-Detail workbench & 422 problem+json gate (UI-07)", () => {
   test("UI-07: Export stays disabled until count reaches 0, handles 422 detail, then exports", async ({
     page,
