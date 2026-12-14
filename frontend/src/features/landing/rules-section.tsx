@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { loadLandingGsap } from "@/lib/motion/gsap";
+import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 import { TickmarkLegend } from "@/components/tickmarks";
 import { Badge } from "@/components/ui/badge";
