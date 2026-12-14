@@ -71,6 +71,9 @@ def overrides(conflicts: list[Conflict], decisions: dict[str, Decision]) -> dict
         value = _resolved(c, decisions[c.id]) if c.id in decisions else None
         if value is not None:
             out.setdefault((c.fact, c.as_of), value)
+    for (fact, month), value in list(out.items()):
+        if fact == "arr":  # a decided ARR fixes that month's MRR, unless MRR itself was decided
+            out.setdefault(("mrr", month), value / 12)
     return out
 
 

@@ -178,3 +178,17 @@ def test_preview_uses_other_active_decisions_for_derived_metrics():
     body = r.json()
     assert next(f for f in body["affected_facts"] if f["fact"] == "runway_months")["value"] == 10.0
     assert not [f for f in body["documents_to_fix"] if f["fact"] == "runway_months"]
+
+
+def test_an_arr_decision_recomputes_what_its_mrr_implies():
+    run = _run()
+    decisions = decide_all(run)
+    arr = next(x for x in run["conflicts"] if x["rule"] == "ARR_VS_MRR")
+    deck = next(o for o in arr["options"] if o["doc"] == "deck.md")  # €380k: MRR €31,667, not the model's €42,000
+    d = next(x for x in decisions if x["conflict_id"] == arr["id"])
+    d.update(chosen_fact=deck["fact_id"], value=deck["value"])
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+    assert r.status_code == 200, r.json()
+    fixes = {(f["doc"], f["location"], f["fact"]): f for f in r.json()["fix_list"]}
+    assert round(fixes[("deck.md", "Slide 4", "arpa")]["should_be"]) == round(380000 / 12 / 101)
+    assert fixes[("deck.md", "Slide 3", "growth_mom")]["should_be"] < 0

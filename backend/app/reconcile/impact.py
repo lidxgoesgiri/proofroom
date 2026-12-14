@@ -38,17 +38,20 @@ def derived_facts(facts: list[Fact], key: str, month: str | None, value: float,
     def add(fact: str, m: str | None, v: float, formula: str) -> None:
         out.append(AffectedFact(fact=fact, as_of=m, value=round(v, 4), unit=CATALOG[fact][1], formula=formula))
 
-    if key == "mrr":
-        add("arr", month, value * 12, f"12 × {fmt(value, 'EUR')}")
+    def from_mrr(mrr: float, label: str) -> None:
         before = model("mrr", prev_month(month)) if month else None
         if before:
-            add("growth_mom", month, (value / before - 1) * 100,
-                f"{fmt(value, 'EUR')} ÷ {fmt(before, 'EUR')} − 1")
+            add("growth_mom", month, (mrr / before - 1) * 100, f"{label} ÷ {fmt(before, 'EUR')} − 1")
         customers = model("paying_customers", month)
         if customers:
-            add("arpa", month, value / customers, f"{fmt(value, 'EUR')} ÷ {customers:,.0f} customers")
-    elif key == "arr":
+            add("arpa", month, mrr / customers, f"{label} ÷ {customers:,.0f} customers")
+
+    if key == "mrr":
+        add("arr", month, value * 12, f"12 × {fmt(value, 'EUR')}")
+        from_mrr(value, fmt(value, "EUR"))
+    elif key == "arr":  # an ARR decision sets that month's MRR, and what MRR drives
         add("mrr", month, value / 12, f"{fmt(value, 'EUR')} ÷ 12")
+        from_mrr(value / 12, f"({fmt(value, 'EUR')} ÷ 12)")
     elif key in ("cash", "net_burn"):
         cash = value if key == "cash" else model("cash", month)
         burn = value if key == "net_burn" else model("net_burn", month)
