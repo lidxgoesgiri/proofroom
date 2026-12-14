@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
 import { AuditScrubSection, varianceReadout } from "@/features/landing/audit-scrub-section";
@@ -42,5 +43,34 @@ describe("AuditScrubSection without the pinned desktop timeline", () => {
     expect(varianceReadout(0, arr)).toBe("Awaiting check (> 5% tolerance)");
     expect(varianceReadout(0.5, arr)).toBe("12.3% variance (> 5% tolerance)");
     expect(varianceReadout(1, arr)).toBe("24.6% variance (> 5% tolerance)");
+  });
+
+  it("moves between trace cases with the arrow keys, like a WAI-ARIA tablist", async () => {
+    const user = userEvent.setup();
+    render(
+      <MotionPreferencesProvider>
+        <AuditScrubSection />
+      </MotionPreferencesProvider>,
+    );
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    const panel = screen.getByRole("tabpanel");
+    expect(tabs[0]).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", tabs[0].id);
+
+    tabs[0].focus();
+    await user.keyboard("{ArrowRight}");
+    expect(tabs[1]).toHaveFocus();
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    expect(tabs.map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", tabs[1].id);
+
+    await user.keyboard("{End}");
+    expect(tabs[2]).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(tabs[0]).toHaveFocus(); // wraps around
+    await user.keyboard("{ArrowLeft}");
+    expect(tabs[2]).toHaveAttribute("aria-selected", "true");
   });
 });

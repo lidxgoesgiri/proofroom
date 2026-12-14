@@ -469,8 +469,6 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
 
   it("says what is selected instead of No default selected, then Decided", async () => {
     const user = userEvent.setup();
-    // jsdom has no SVG geometry; the decided tick mark measures its stroke to animate it
-    Object.defineProperty(SVGElement.prototype, "getTotalLength", { configurable: true, value: () => 100 });
     function Decidable() {
       const [decision, setDecision] = useState<Decision | undefined>();
       return (

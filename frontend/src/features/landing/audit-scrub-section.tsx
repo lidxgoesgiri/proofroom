@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useLandingScroll } from "@/lib/motion/lenis";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
+import { nextTabIndex } from "@/lib/tablist";
 import {
   ConflictInequalityMark,
   ExportGateLock,
@@ -191,6 +192,8 @@ export function AuditScrubSection() {
   const [isPinnedDesktop, setIsPinnedDesktop] = useState(false);
 
   const activeCase = SCRUB_CASES.find((c) => c.id === caseId) ?? SCRUB_CASES[0];
+  const tabsId = useId();
+  const tabId = (id: string) => `${tabsId}-tab-${id}`;
 
   useEffect(() => {
     if (reducedMotion || typeof window === "undefined") {
@@ -424,15 +427,25 @@ export function AuditScrubSection() {
               <div className="border-b border-rule bg-sheet-raised px-5 py-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5" role="tablist" aria-label="Audit trace cases">
-                    {SCRUB_CASES.map((item) => {
+                    {SCRUB_CASES.map((item, index) => {
                       const selected = item.id === activeCase.id;
                       return (
                         <button
                           key={item.id}
+                          id={tabId(item.id)}
                           type="button"
                           role="tab"
                           aria-selected={selected}
+                          aria-controls={`${tabsId}-panel`}
+                          tabIndex={selected ? 0 : -1}
                           onClick={() => setCaseId(item.id)}
+                          onKeyDown={(e) => {
+                            const next = nextTabIndex(e.key, index, SCRUB_CASES.length);
+                            if (next === null) return;
+                            e.preventDefault();
+                            setCaseId(SCRUB_CASES[next].id);
+                            document.getElementById(tabId(SCRUB_CASES[next].id))?.focus();
+                          }}
                           className={`pr-pressable rounded-full border px-3 py-1 text-[12px] font-medium cursor-pointer transition-colors ${
                             selected
                               ? "border-ink bg-ink text-sheet"
@@ -480,7 +493,13 @@ export function AuditScrubSection() {
               </div>
 
               {/* Three Synchronized Audit Layers (stable DOM refs for ScrollTrigger across scenario switches) */}
-              <div className="space-y-3.5 bg-paper p-5 sm:p-6">
+              <div
+                id={`${tabsId}-panel`}
+                role="tabpanel"
+                aria-labelledby={tabId(activeCase.id)}
+                tabIndex={0}
+                className="space-y-3.5 bg-paper p-5 sm:p-6"
+              >
                 {/* Layer 1: Word-by-Word Scrubbed Verbatim Quote + Sequential Rough Notation Highlights */}
                 <div className="rounded-[12px] border border-rule bg-sheet p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">

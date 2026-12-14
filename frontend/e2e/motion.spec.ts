@@ -42,6 +42,11 @@ test.describe("v2 Obsidian & Alabaster redesign: route separation, InteractiveGr
     // Interactive embedded app window (#preview)
     const preview = page.locator("#preview");
     await expect(preview.getByText(/24\.6% variance between stated deck ARR/i)).toBeVisible();
+    // WAI-ARIA tablist: arrow keys move focus and selection to the next sample conflict
+    await preview.getByRole("tab", { selected: true }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(preview.getByRole("tab", { name: /Runway/i })).toBeFocused();
+    await expect(preview.getByRole("tab", { name: /Runway/i })).toHaveAttribute("aria-selected", "true");
     await preview.getByRole("tab", { name: /Runway/i }).click();
     await expect(
       preview.getByText(/3\.1 months variance between deck claim and cash/i),
@@ -51,7 +56,8 @@ test.describe("v2 Obsidian & Alabaster redesign: route separation, InteractiveGr
     await expect(preview.getByText("Export gate locked")).toBeVisible();
     const pickState = preview.getByTestId("hero-selection-state");
     await expect(pickState).toHaveText("No default selected");
-    await preview.getByRole("button", { name: /10\.9 mo/i }).click();
+    await preview.getByRole("radio", { name: /10\.9 mo/i }).click();
+    await expect(preview.getByRole("radio", { name: /10\.9 mo/i })).toHaveAttribute("aria-checked", "true");
     await expect(pickState).toHaveText("Selected: 10.9 mo");
     await preview.getByLabel(/Attach evidence: Qonto bank statement/i).check();
     await expect(preview.getByText("Decision verified")).toBeVisible();

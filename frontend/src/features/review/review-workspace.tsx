@@ -452,9 +452,14 @@ export function ReviewWorkspace() {
                   ) : null}
                 </div>
 
-                <div className="inline-flex rounded-full border border-rule bg-paper p-1">
+                <div
+                  role="group"
+                  aria-label="Review view"
+                  className="inline-flex rounded-full border border-rule bg-paper p-1"
+                >
                   <button
                     type="button"
+                    aria-pressed={viewMode === "decide"}
                     onClick={() => setViewMode("decide")}
                     className={`pr-pressable inline-flex min-h-[34px] items-center rounded-full px-4 text-[13px] font-medium tabular-nums cursor-pointer transition-colors ${
                       viewMode === "decide"
@@ -466,6 +471,7 @@ export function ReviewWorkspace() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={viewMode === "check"}
                     onClick={() => setViewMode("check")}
                     className={`pr-pressable inline-flex min-h-[34px] items-center rounded-full px-4 text-[13px] font-medium tabular-nums cursor-pointer transition-colors ${
                       viewMode === "check"
