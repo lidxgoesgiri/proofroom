@@ -76,7 +76,7 @@ def derived_facts(facts: list[Fact], key: str, month: str | None, value: float,
         old = ix.by_key["fully_diluted_shares"]
         for pct_key in ("founder_ownership", "option_pool"):
             pct = [f for f in ix.by_key[pct_key] if f.source.doc == "cap_table.csv"]
-            if pct and old:
+            if pct and old and old[0].value != value:  # the count the ratios already divide by changes nothing
                 add(pct_key, pct[0].as_of, pct[0].value * old[0].value / value,
                     f"{pct[0].value:.2f}% × {old[0].value:,.0f} ÷ {value:,.0f}")
     return out

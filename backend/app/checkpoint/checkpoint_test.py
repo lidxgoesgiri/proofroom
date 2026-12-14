@@ -1,6 +1,7 @@
 import copy
 
 from app.reconcile.rules import fmt
+from app.run.service import demo_documents
 from app.testkit.app import client
 from app.testkit.contract import assert_matches
 from app.testkit.datarooms import decide_all, upload_files
@@ -322,3 +323,19 @@ def test_preview_reports_clashes_against_earlier_decisions():
     agreeing = next(o for o in runway["options"] if o["derived"])  # cash ÷ net burn = 10.9 months
     r = c.post("/api/v1/runs/preview", json={"run": run, "decision": _choice(runway, agreeing), "decisions": earlier})
     assert r.json()["clashes"] == []
+
+
+def test_choosing_the_holder_row_sum_recomputes_no_ratio_and_blocks_nothing():
+    docs = demo_documents()
+    docs.deck = docs.deck.replace("Founders own 66.7% fully diluted", "Founders own 67% fully diluted")
+    r = c.post("/api/v1/runs", files=upload_files(docs))
+    assert r.status_code == 200, r.json()
+    run = r.json()
+    shares, founders = _card(run, "fully_diluted_shares"), _card(run, "founder_ownership")
+    deck_founders = next(o for o in founders["options"] if o["doc"] == "deck.md")  # 67%; the cap table computes 66.67%
+    decisions = [d for d in decide_all(run) if d["conflict_id"] != founders["id"]] + [_choice(founders, deck_founders)]
+    assert next(d for d in decisions if d["conflict_id"] == shares["id"])["value"] == 12000000  # the holder-row sum
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+    assert r.status_code == 200, r.json()  # 12,000,000 is the count the ratios already divide by: nothing to recompute
+    assert not [f for f in r.json()["fix_list"]
+                if f["conflict_id"] == shares["id"] and f["fact"] in ("founder_ownership", "option_pool")]
