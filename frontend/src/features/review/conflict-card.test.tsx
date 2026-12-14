@@ -494,7 +494,8 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Decision conflict");
     expect(alert).toHaveTextContent(message);
-    expect(onClashesChange).toHaveBeenLastCalledWith(["C-06", "C-02"]);
+    // the report to the queue runs in an effect after the alert is painted
+    await vi.waitFor(() => expect(onClashesChange).toHaveBeenLastCalledWith(["C-06", "C-02"]));
   });
 
   it("suggests a value in the card's own unit and shows the unit beside the field", async () => {
