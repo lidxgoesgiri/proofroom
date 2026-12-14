@@ -1,6 +1,6 @@
 import json
 
-from app.platform.llm.client import Completion, LLMUnavailable
+from app.platform.llm.client import TIMEOUT_S, Completion, LLMUnavailable
 
 
 class FakeTransport:
@@ -11,9 +11,10 @@ class FakeTransport:
         self.replies = list(replies)
         self.calls: list[dict] = []
 
-    def __call__(self, base_url, api_key, model, messages, max_tokens, response_format=None) -> Completion:
+    def __call__(self, base_url, api_key, model, messages, max_tokens, response_format=None,
+                 timeout=None) -> Completion:
         self.calls.append({"url": base_url, "model": model, "messages": messages, "max_tokens": max_tokens,
-                           "key": api_key, "response_format": response_format})
+                           "key": api_key, "response_format": response_format, "timeout": timeout})
         reply = self.replies.pop(0) if self.replies else LLMUnavailable("no more replies", 503)
         tin, tout = 900, 300
         if isinstance(reply, tuple):
@@ -31,7 +32,8 @@ class Replay:
         self.recordings = recordings
         self.calls = 0
 
-    def __call__(self, base_url, api_key, model, messages, max_tokens, response_format=None) -> Completion:
+    def __call__(self, base_url, api_key, model, messages, max_tokens, response_format=None,
+                 timeout=None) -> Completion:
         key = messages[-1]["content"]
         if key not in self.recordings:
             raise LLMUnavailable("no recording for this prompt", 503)
@@ -48,8 +50,9 @@ class Recorder:
         self.transport = transport
         self.recordings: dict[str, dict] = {}
 
-    def __call__(self, base_url, api_key, model, messages, max_tokens, response_format=None) -> Completion:
-        out = self.transport(base_url, api_key, model, messages, max_tokens, response_format)
+    def __call__(self, base_url, api_key, model, messages, max_tokens, response_format=None,
+                 timeout=TIMEOUT_S) -> Completion:
+        out = self.transport(base_url, api_key, model, messages, max_tokens, response_format, timeout=timeout)
         self.recordings[messages[-1]["content"]] = {"model": model, "content": out.content, "input_tokens":
                                                     out.input_tokens, "output_tokens": out.output_tokens}
         return out

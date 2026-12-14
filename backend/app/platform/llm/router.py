@@ -1,6 +1,6 @@
 """Fallback chain: the user's own key (X-Groq-Key, X-OpenRouter-Key), the server key of the primary provider, then the
-other free provider when the server has keys for both. The caller falls back to regex when every step fails. Groq is the
-default provider; OpenRouter free models and local Ollama are alternatives."""
+other free provider when the server has keys for both. The caller falls back to regex when every step fails or the run
+deadline passes. Groq is the default provider; OpenRouter free models and local Ollama are alternatives."""
 
 import re
 import time
@@ -8,8 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from app.platform.config import GROQ_MODELS, OPENROUTER_MODELS, Settings
-from app.platform.llm.client import Completion, LLMUnavailable, chat
+from app.platform.config import GROQ_MODELS, OPENROUTER_MODELS, RUN_DEADLINE_S, Settings
+from app.platform.llm.client import TIMEOUT_S, Completion, LLMUnavailable, chat
 
 GROQ_URL = "https://api.groq.com/openai/v1"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
@@ -61,12 +61,14 @@ def model_status(labels: list[str], now: float | None = None) -> list[dict]:
 
 class Router:
     def __init__(self, settings: Settings, byok: str | None = None, byok_openrouter: str | None = None,
-                 transport=chat, sleep=time.sleep):
+                 transport=chat, sleep=time.sleep, clock=time.monotonic):
         self.settings = settings
         self.byok = byok  # X-Groq-Key: a Groq key for this request only
         self.byok_openrouter = byok_openrouter  # X-OpenRouter-Key: an OpenRouter key for this request only
         self.transport = transport
         self.sleep = sleep
+        self.clock = clock
+        self.deadline = clock() + RUN_DEADLINE_S  # one router per run: every call of the run shares this
         self.path: list[str] = []
         self.calls = self.input_tokens = self.output_tokens = 0
         self.model: str | None = None  # last model that answered
@@ -106,7 +108,8 @@ class Router:
     def complete(self, messages: list[dict], max_tokens: int, response_format: dict, parse: Callable[[str], Any],
                  input_est: int = 0, token_cap: int | None = None) -> Any:
         """Parsed reply from the first step that answers with valid JSON. Invalid JSON or a 400 is retried once on
-        the same model; a 429 waits only when retry-after is 5 s or less."""
+        the same model; a 429 waits only when retry-after is 5 s or less. Each call gets at most the time left before
+        the run deadline; after it, no step is tried."""
         for step in self.steps():
             if _LIMITED.get(step.label, 0) > time.time():
                 self.path.append(f"{step.label}:limited")
@@ -117,8 +120,13 @@ class Router:
                 if budget < min(MIN_OUTPUT, max_tokens):
                     self.path.append("budget")
                     raise LLMUnavailable("token budget reached")
+                left = self.deadline - self.clock()
+                if left <= 0:
+                    self.path.append("deadline")
+                    raise LLMUnavailable("run deadline reached")
                 try:
-                    out = self.transport(step.url, step.key, step.model, messages, budget, response_format)
+                    out = self.transport(step.url, step.key, step.model, messages, budget, response_format,
+                                         timeout=min(TIMEOUT_S, left))
                 except LLMUnavailable as e:
                     if e.status == 429:
                         wait = e.retry_after

@@ -1,5 +1,7 @@
 """Minimal OpenAI-compatible chat client. Groq, OpenRouter and Ollama all speak this protocol."""
 
+import json
+import time
 from dataclasses import dataclass, field
 
 import httpx
@@ -44,16 +46,26 @@ def chat(base_url: str, api_key: str, model: str, messages: list[dict], max_toke
     if "openrouter.ai" in base_url:
         body["reasoning"] = {"enabled": False}  # free reasoning models otherwise spend max_tokens thinking
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    end = time.monotonic() + timeout
     try:
-        r = httpx.post(f"{base_url.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=timeout)
+        with httpx.stream("POST", f"{base_url.rstrip('/')}/chat/completions", json=body, headers=headers,
+                          timeout=timeout) as r:
+            raw = b""
+            for chunk in r.iter_bytes():
+                raw += chunk
+                # httpx times each read, not the call, and OpenRouter sends whitespace while the model works
+                if time.monotonic() > end:
+                    raise LLMUnavailable("timeout")
     except httpx.TimeoutException as e:
         raise LLMUnavailable("timeout") from e
     except httpx.HTTPError as e:
         raise LLMUnavailable(type(e).__name__) from e
+    except UnicodeEncodeError as e:  # headers are ASCII: a pasted key with an accent or a smart quote fails here
+        raise LLMUnavailable("non-ascii key" if e.encoding == "ascii" else "unencodable text") from e
     if r.status_code != 200:
         raise LLMUnavailable(str(r.status_code), r.status_code, _seconds(r.headers.get("retry-after")))
     try:
-        data = r.json()
+        data = json.loads(raw)
     except ValueError as e:
         raise LLMUnavailable("invalid json") from e
     try:
