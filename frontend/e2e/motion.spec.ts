@@ -125,6 +125,47 @@ test.describe("v2 Obsidian & Alabaster redesign: route separation, InteractiveGr
   });
 });
 
+test.describe("Landing header on tablet and phone (BUG-002, BUG-009)", () => {
+  test("768x1024 tablet: no horizontal overflow and every header control on one line", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-desktop", "Sets its own viewport");
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    for (const control of [page.getByTestId("header-try-demo"), page.getByTestId("header-open-workspace")]) {
+      await expect(control).toBeVisible();
+      expect((await control.boundingBox())!.height).toBeLessThanOrEqual(40); // one line, not wrapped
+    }
+    await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeVisible();
+  });
+
+  test("375x844 phone: the menu lists the four sections and Try demo, and Escape closes it", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-mobile", "Phone layout");
+
+    await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    const toggle = page.getByRole("button", { name: "Open navigation menu" });
+    const menu = page.locator("#landing-mobile-menu");
+    await expect(menu).toBeHidden();
+
+    await toggle.click();
+    await expect(menu.getByRole("link")).toHaveText(["Product", "Workflow", "Capabilities", "Audit rules"]);
+    await expect(menu.getByRole("button", { name: "Try demo" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(toggle).toBeFocused();
+
+    await toggle.click();
+    await menu.getByRole("link", { name: "Workflow" }).click();
+    await expect(menu).toBeHidden();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
+
 test.describe("Review Master-Detail workbench & 422 problem+json gate (UI-07)", () => {
   test("UI-07: Export stays disabled until count reaches 0, handles 422 detail, then exports", async ({
     page,
