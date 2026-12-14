@@ -40,12 +40,37 @@ def resolved_value(conflict: Conflict, d: Decision) -> float | None:
     return None
 
 
+_PERCENT = {"founder_ownership", "option_pool"}
+_SHARES = {"fully_diluted_shares", "declared_total_shares"}
+_WHOLE = {"headcount", "paying_customers"}
+_NON_NEGATIVE = {"mrr", "arr", "revenue", "cash", "arpa", "round_size", "pre_money", "runway_months"}
+
+
+def validate_value(fact: str, value: float) -> str | None:
+    """Why an entered value cannot be true for this fact, or None. Only impossible values are refused: net burn is
+    negative when the company is cash-flow positive, and monthly growth can fall or pass 100%."""
+    whole = float(value).is_integer()
+    if fact in _PERCENT and not 0 <= value <= 100:
+        return "Percentage must be between 0 and 100"
+    if fact in _SHARES and (not whole or value <= 0):
+        return "Must be a whole number greater than 0"
+    if fact in _WHOLE and (not whole or value < 0):
+        return "Must be a whole number (0 or more)"
+    if fact in _NON_NEGATIVE and value < 0:
+        return "Use 0 or more"
+    if fact == "growth_mom" and value < -100:
+        return "Growth cannot be below -100%"
+    return None
+
+
 def problems(conflict: Conflict, d: Decision) -> list[str]:
     out = []
     if d.type == "choose_value" and resolved_value(conflict, d) is None:
         out.append("chosen_fact is not one of the values on this card")
     if d.type == "enter_value" and d.value is None:
         out.append("value is required")
+    elif d.type == "enter_value" and (msg := validate_value(conflict.fact, d.value)):
+        out.append(msg)
     if d.type == "definition_difference":
         defs = {k: v for k, v in (d.definitions or {}).items() if v and v.strip()}
         if len(defs) < 2:
@@ -89,6 +114,9 @@ def preview(req: PreviewRequest, secret: str) -> PreviewResult:
     if conflict is None:
         raise ProblemError(400, "unknown-conflict", "Unknown conflict", "This conflict is not in the run.",
                            unknown=[req.decision.conflict_id])
+    entered = req.decision.value if req.decision.type == "enter_value" else None
+    if entered is not None and (msg := validate_value(conflict.fact, entered)):
+        raise ProblemError(400, "invalid-value", "Invalid value", msg)
     value = resolved_value(conflict, req.decision)
     known = {c.id for c in conflicts}
     others = {d.conflict_id: d for d in req.decisions if d.conflict_id in known and d.conflict_id != conflict.id}

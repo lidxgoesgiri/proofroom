@@ -1,5 +1,6 @@
 import copy
 
+from app.reconcile.rules import fmt
 from app.testkit.app import client
 from app.testkit.contract import assert_matches
 from app.testkit.datarooms import decide_all, upload_files
@@ -192,3 +193,56 @@ def test_an_arr_decision_recomputes_what_its_mrr_implies():
     fixes = {(f["doc"], f["location"], f["fact"]): f for f in r.json()["fix_list"]}
     assert round(fixes[("deck.md", "Slide 4", "arpa")]["should_be"]) == round(380000 / 12 / 101)
     assert fixes[("deck.md", "Slide 3", "growth_mom")]["should_be"] < 0
+
+
+def _card(run: dict, fact: str, rule: str | None = None) -> dict:
+    return next(x for x in run["conflicts"] if x["fact"] == fact and rule in (None, x["rule"]))
+
+
+def _entered(conflict_id: str, value: float) -> dict:
+    return {"conflict_id": conflict_id, "type": "enter_value", "value": value,
+            "evidence": {"document": "Board pack, Nov 2026", "kind": "other"}}
+
+
+def test_enter_value_rejects_impossible_domain_values():
+    run = _run()
+    impossible = [("founder_ownership", -5, "Percentage must be between 0 and 100"),
+                  ("founder_ownership", 105, "Percentage must be between 0 and 100"),
+                  ("revenue", -45600, "Use 0 or more"),
+                  ("pre_money", -1e12, "Use 0 or more"),
+                  ("headcount", 2.5, "Must be a whole number (0 or more)"),
+                  ("fully_diluted_shares", 0, "Must be a whole number greater than 0")]
+    for fact, value, message in impossible:
+        card = _card(run, fact)
+        entered = _entered(card["id"], value)
+        decisions = [d for d in decide_all(run) if d["conflict_id"] != card["id"]] + [entered]
+        r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+        assert r.status_code == 422, (fact, value, r.json())
+        assert_matches("/api/v1/exports", "post", r)
+        assert r.json()["invalid_decisions"] == [{"conflict_id": card["id"], "messages": [message]}]
+        p = c.post("/api/v1/runs/preview", json={"run": run, "decision": entered})
+        assert p.status_code == 400, (fact, value, p.json())
+        assert_matches("/api/v1/runs/preview", "post", p)
+        assert (p.json()["type"], p.json()["detail"]) == ("/problems/invalid-value", message)
+
+
+def test_enter_value_allows_negative_net_burn_and_negative_or_high_growth():
+    run = _run()
+    burn, revenue = _card(run, "net_burn", "SAME_FACT_DIFF"), _card(run, "revenue")
+    growth = _card(run, "growth_mom", "STALE_FACT")  # 2026-11: no other decision derives that month's growth
+    for card, value in ((burn, -10000), (growth, -15), (growth, 150), (revenue, 0)):
+        p = c.post("/api/v1/runs/preview", json={"run": run, "decision": _entered(card["id"], value)})
+        assert p.status_code == 200, (card["id"], value, p.json())
+        assert p.json()["resolved_value"] == value
+    for growth_value in (-15, 150):  # a cash-flow positive month, a falling or a fast-growing month, no revenue
+        decisions = [d for d in decide_all(run) if d["conflict_id"] not in (burn["id"], revenue["id"])] + [
+            _entered(burn["id"], -10000), _entered(growth["id"], growth_value), _entered(revenue["id"], 0)]
+        r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+        assert r.status_code == 200, r.json()
+    notes = [f["note"] for f in r.json()["fix_list"] if f["conflict_id"] == burn["id"]]
+    assert "Replace €60,000 with −€10,000" in notes
+
+
+def test_fmt_formats_negative_eur_with_minus_before_symbol():
+    assert fmt(-45600, "EUR/month") == "−€45,600"
+    assert fmt(45600, "EUR") == "€45,600"

@@ -146,7 +146,9 @@ paths:
       - runs
       operationId: previewDecision
       summary: Impact preview of one decision
-      description: Recomputes derived facts with the founder's value and lists documents to fix.
+      description: Recomputes derived facts with the founder's value and lists documents to fix. An entered value
+        that no company can have (a negative revenue, an ownership above 100%, a fractional headcount) is refused
+        with invalid-value.
       requestBody:
         required: true
         content:
@@ -161,7 +163,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PreviewResult'
         '400':
-          description: Signature invalid, run older than 24 hours, unknown conflict or malformed body
+          description: Signature invalid, run older than 24 hours, unknown conflict, impossible entered value or
+            malformed body
           content:
             application/problem+json:
               schema:
@@ -662,7 +665,7 @@ components:
       - detail
       description: RFC 9457 problem details. type is one of /problems/file-schema-invalid, unsupported-file, payload-too-large,
         signature-invalid, run-expired, rules-version-mismatch, checkpoint-incomplete, rate-limited, internal, invalid-request,
-        unknown-conflict.
+        unknown-conflict, invalid-value.
       properties:
         type:
           type: string

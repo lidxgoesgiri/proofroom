@@ -17,7 +17,7 @@ Draft = dict  # a Conflict without its id; the engine numbers them
 
 def fmt(value: float, unit: str) -> str:
     if unit.startswith("EUR"):
-        return f"€{value:,.0f}"
+        return f"{'−' if value < 0 else ''}€{abs(value):,.0f}"  # −€45,600, not €-45,600
     if unit == "%":
         return f"{value:.1f}%"
     if unit == "months":

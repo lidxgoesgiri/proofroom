@@ -13,6 +13,7 @@ import {
   formatRuleDescription,
   formatValue,
   sourceCodeForDoc,
+  validateFounderValue,
 } from "@/lib/api/format";
 import type {
   Conflict,
@@ -200,6 +201,10 @@ export function ConflictCard({
     );
   }, [decision, isDeferred, reducedMotion]);
 
+  const enteredNumber = selection.kind === "enter_value" ? parseFounderNumber(enteredValue) : null;
+  // A value no company can have (negative revenue, 105% ownership) is never previewed or submitted.
+  const enteredProblem = enteredNumber !== null ? validateFounderValue(conflict.fact, enteredNumber) : null;
+
   const previewDraft: Decision | null = (() => {
     if (!bodyVisible) return null;
     if (selection.kind === "option") {
@@ -210,15 +215,12 @@ export function ConflictCard({
         value: selection.option.value,
       };
     }
-    if (selection.kind === "enter_value") {
-      const parsed = parseFounderNumber(enteredValue);
-      if (parsed !== null) {
-        return {
-          conflict_id: conflict.id,
-          type: "enter_value",
-          value: parsed,
-        };
-      }
+    if (selection.kind === "enter_value" && enteredNumber !== null && !enteredProblem) {
+      return {
+        conflict_id: conflict.id,
+        type: "enter_value",
+        value: enteredNumber,
+      };
     }
     return null;
   })();
@@ -291,11 +293,10 @@ export function ConflictCard({
     } else if (selection.kind === "enter_value") {
       type = "enter_value";
       const parsed = parseFounderNumber(enteredValue);
-      if (parsed === null) {
-        setFieldError({
-          target: "value",
-          message: "Enter a valid number before deciding.",
-        });
+      const problem =
+        parsed === null ? "Enter a valid number before deciding." : validateFounderValue(conflict.fact, parsed);
+      if (problem) {
+        setFieldError({ target: "value", message: problem });
         valueInputRef.current?.focus();
         return;
       }
@@ -620,14 +621,25 @@ export function ConflictCard({
                           if (fieldError?.target === "value") setFieldError(null);
                         }}
                         placeholder="504000"
-                        aria-invalid={fieldError?.target === "value" ? "true" : undefined}
+                        aria-invalid={fieldError?.target === "value" || enteredProblem ? "true" : undefined}
+                        aria-describedby={
+                          fieldError?.target === "value" || enteredProblem ? `${enterValId}-message` : undefined
+                        }
                         className={`w-full max-w-xs min-h-[42px] rounded-[10px] border bg-sheet px-3.5 py-2 font-mono text-[16px] tabular-nums text-ink placeholder:text-muted sm:text-[14.5px] ${
-                          fieldError?.target === "value" ? "border-redline" : "border-rule-strong"
+                          fieldError?.target === "value" || enteredProblem ? "border-redline" : "border-rule-strong"
                         }`}
                       />
                       {fieldError?.target === "value" ? (
-                        <p role="alert" className="pr-reveal-up text-[13px] font-medium text-redline">
+                        <p
+                          id={`${enterValId}-message`}
+                          role="alert"
+                          className="pr-reveal-up text-[13px] font-medium text-redline"
+                        >
                           {fieldError.message}
+                        </p>
+                      ) : enteredProblem ? (
+                        <p id={`${enterValId}-message`} className="text-[13px] font-medium text-redline">
+                          {enteredProblem}
                         </p>
                       ) : null}
                     </div>

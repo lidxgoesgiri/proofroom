@@ -411,4 +411,39 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
       [other],
     ]);
   });
+
+  it("rejects an impossible percentage with a specific message and never previews it", async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    const ownership: Conflict = {
+      ...mockConflict,
+      id: "C-01",
+      rule: "SAME_FACT_DIFF",
+      fact: "founder_ownership",
+      unit: "%",
+      as_of: null,
+      options: [
+        { ...mockConflict.options[0], fact_id: "cap_table.csv#sum:founder_ownership", value: 66.666667 },
+        { ...mockConflict.options[1], fact_id: "updates/2026-11.md#2026-11:l13:founder_ownership", value: 68 },
+      ],
+    };
+    vi.mocked(previewDecision).mockClear();
+    render(
+      <MotionPreferencesProvider>
+        <ConflictCard run={mockRun} conflict={ownership} isOpen onToggleOpen={() => {}} onDecide={onDecide} />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getByLabelText(/Enter another value/i));
+    await user.type(screen.getByLabelText(/Custom value/i), "-5");
+    await user.type(screen.getByLabelText(/Supporting evidence/i), "Share register, 30 Nov 2026");
+    await user.selectOptions(screen.getByLabelText(/Evidence type/i), "legal");
+    await user.click(screen.getByRole("button", { name: /^Decide$/i }));
+
+    expect(onDecide).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Percentage must be between 0 and 100");
+    expect(screen.getByLabelText(/Custom value/i)).toHaveFocus();
+    await new Promise((resolve) => setTimeout(resolve, 400)); // past the 260 ms preview debounce
+    expect(previewDecision).not.toHaveBeenCalled();
+  });
 });

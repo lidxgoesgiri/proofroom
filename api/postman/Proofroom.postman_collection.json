@@ -857,7 +857,7 @@
           "request": {
             "name": "Impact preview of one decision",
             "description": {
-              "content": "Recomputes derived facts with the founder's value and lists documents to fix.",
+              "content": "Recomputes derived facts with the founder's value and lists documents to fix. An entered value that no company can have (a negative revenue, an ownership above 100%, a fractional headcount) is refused with invalid-value.",
               "type": "text/plain"
             },
             "url": {
@@ -942,7 +942,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "Signature invalid, run older than 24 hours, unknown conflict or malformed body",
+              "name": "Signature invalid, run older than 24 hours, unknown conflict, impossible entered value or malformed body",
               "originalRequest": {
                 "url": {
                   "path": [
