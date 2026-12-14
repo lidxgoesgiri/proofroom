@@ -9,7 +9,7 @@ import type { Usage } from "@/lib/api/types";
 import { ProofroomLogo } from "@/components/proofroom-logo";
 import { Button } from "@/components/ui/button";
 
-export type NavContext = "landing" | "workspace" | "review" | "report";
+export type NavContext = "landing" | "workspace" | "review" | "report" | "not-found";
 
 const LANDING_LINKS = [
   { href: "#preview", label: "Product" },

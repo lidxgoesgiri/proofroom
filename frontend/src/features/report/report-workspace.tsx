@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardCopy, Download, Printer } from "lucide-react";
 import { triggerDownload } from "@/lib/api/client";
 import {
@@ -58,13 +58,18 @@ function fullPack(report: ExportResult, runId: string): string {
 }
 
 export function ReportWorkspace() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const run = useSyncExternalStore(subscribeRunStore, loadRun, () => null);
   const report = useSyncExternalStore(subscribeRunStore, loadExportResult, () => null);
   const [toastDismissed, setToastDismissed] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const toastVisible =
-    Boolean(report) && searchParams.get("exported") === "1" && !toastDismissed;
+  // The toast belongs to this arrival from export only: the flag leaves the URL, so a reload does not repeat it.
+  const [justExported] = useState(() => searchParams.get("exported") === "1");
+  const toastVisible = Boolean(report) && justExported && !toastDismissed;
+  useEffect(() => {
+    if (searchParams.get("exported") === "1") router.replace("/report", { scroll: false });
+  }, [router, searchParams]);
 
   const fixesByDoc = useMemo(() => {
     const map = new Map<string, FixItem[]>();

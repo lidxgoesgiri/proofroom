@@ -170,6 +170,72 @@ test.describe("Landing header on tablet and phone (BUG-002, BUG-009)", () => {
   });
 });
 
+const reportRun = {
+  run_id: "run_e2e02",
+  created_at: "2026-12-10T05:00:00+00:00",
+  expires_at: "2099-12-31T00:00:00+00:00",
+  rules_version: "1.0.0",
+  extractor_version: "2.1.0",
+  facts: [],
+  conflicts: [],
+  not_checked: ["Bank statements"],
+  usage: { mode: "recorded", model: null, llm_calls: 0, tokens: 0, quotes_checked: 0, quotes_rejected: 0, duration_ms: 1 },
+  signature: "mock-signature",
+};
+const reportExport = {
+  fact_sheet_md: "# Fact sheet\n",
+  fact_sheet: [],
+  readiness_report_md: "# Data room readiness report\n",
+  fix_list: [],
+  fix_list_csv: "doc,location,fact,current,should_be,note,conflict_id\n",
+  decision_log: [],
+};
+
+test.describe("Report toast, page titles and 404 (BUG-008, BUG-011)", () => {
+  test("/report?exported=1 drops the flag, the toast fits a 375px phone, and a reload shows no toast", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-mobile", "Phone layout");
+
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(
+      ([run, exported]) => {
+        window.sessionStorage.setItem("proofroom:active-run", JSON.stringify(run));
+        window.sessionStorage.setItem("proofroom:active-export", JSON.stringify(exported));
+      },
+      [reportRun, reportExport],
+    );
+    await page.goto("/report?exported=1", { waitUntil: "networkidle" });
+    await expect(page).toHaveURL(/\/report$/);
+    const toast = page.locator(".pr-toast");
+    await expect(toast).toBeVisible();
+    const box = (await toast.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(15);
+    expect(box.x + box.width).toBeLessThanOrEqual(375 - 15);
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByText("Verified fact sheet")).toBeVisible();
+    await expect(page.locator(".pr-toast")).toHaveCount(0);
+  });
+
+  test("review and report have their own titles and an unknown URL shows the Proofroom 404", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "chromium-desktop", "Desktop");
+
+    await page.goto("/review", { waitUntil: "networkidle" });
+    await expect(page).toHaveTitle("Review — Proofroom");
+    await page.goto("/report", { waitUntil: "networkidle" });
+    await expect(page).toHaveTitle("Report — Proofroom");
+    const missing = await page.goto("/does-not-exist", { waitUntil: "networkidle" });
+    expect(missing?.status()).toBe(404);
+    await expect(page).toHaveTitle("Page not found — Proofroom");
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
+
 test.describe("Review Master-Detail workbench & 422 problem+json gate (UI-07)", () => {
   test("UI-07: Export stays disabled until count reaches 0, handles 422 detail, then exports", async ({
     page,

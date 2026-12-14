@@ -6,7 +6,11 @@ import { triggerDownload } from "@/lib/api/client";
 import { saveExportResult, saveRun } from "@/lib/store/run-store";
 import type { ExportResult, RunResult } from "@/lib/api/types";
 
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => nav.params,
+  useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
+}));
 vi.mock("@/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/client")>()),
   triggerDownload: vi.fn(),
@@ -105,5 +109,13 @@ describe("ReportWorkspace export pack", () => {
     expect(json).toMatch(/^````json$/m);
     expect(json.trimEnd().endsWith("\n````")).toBe(true);
     expect(JSON.parse(json.split("\n").slice(3, -2).join("\n"))[0].reason).toBe(note); // the JSON stays as typed
+  });
+
+  it("shows the export toast once, then drops ?exported=1 so a reload does not show it again", () => {
+    nav.params = new URLSearchParams("exported=1");
+    view();
+    expect(screen.getByRole("status")).toHaveTextContent("Exported");
+    expect(nav.replace).toHaveBeenCalledWith("/report", { scroll: false });
+    nav.params = new URLSearchParams();
   });
 });
