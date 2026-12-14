@@ -394,8 +394,11 @@ test.describe("Every route at every width: no CSP violation, no horizontal overf
         });
       });
       await page.setViewportSize({ width, height: 900 });
-      for (const path of ["/", "/workspace", "/review", "/report", "/does-not-exist"]) {
-        await page.goto(path, { waitUntil: "networkidle" });
+      for (const path of ["/", "/workspace", "/review", "/report", "/does-not-exist", "/apidocs"]) {
+        const response = await page.goto(path, { waitUntil: "networkidle" });
+        const csp = response?.headers()["content-security-policy"] ?? "";
+        const scriptSrc = csp.split(";").find((d) => d.trim().startsWith("script-src")) ?? "";
+        expect(scriptSrc, `${path} CSP`).toMatch(/^\s*script-src 'self' 'nonce-[^']+' 'strict-dynamic'$/);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(1);
       }

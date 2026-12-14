@@ -31,6 +31,7 @@ describe("proxy: per-request CSP nonce", () => {
     const runs = (path: string) => new RegExp(`^${source}$`).test(path);
     expect(runs("/")).toBe(true);
     expect(runs("/review")).toBe(true);
+    for (const page of ["/api", "/apidocs", "/api-status"]) expect(runs(page)).toBe(true); // HTML 404s need a CSP too
     for (const path of ["/api/v1/health", "/_next/static/chunks/main.js", "/_next/image", "/favicon.ico", "/icon.png"]) {
       expect(runs(path)).toBe(false);
     }

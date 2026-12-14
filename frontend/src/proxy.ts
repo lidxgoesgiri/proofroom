@@ -33,8 +33,9 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // pages only: API calls (rewritten to the backend), static files and link prefetches need no nonce
-      source: "/((?!api|_next/static|_next/image|favicon.ico|icon.png).*)",
+      // pages only: API calls (/api/v1/*, rewritten to the backend), static files and link prefetches need no
+      // nonce. Any other path, /apidocs included, renders HTML (at least the 404) and gets the policy.
+      source: "/((?!api/v1/|_next/static|_next/image|favicon.ico|icon.png).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
