@@ -5,7 +5,8 @@ import io
 import re
 from dataclasses import dataclass
 
-from app.normalize.money import parse_number
+from app.extract.keywords import any_fact
+from app.normalize.money import find_tokens, parse_number
 from app.normalize.period import first_month, to_month
 from app.platform.apperr import ProblemError
 from app.run.model import CATALOG, Fact, Source
@@ -309,4 +310,20 @@ def pdf_text(data: bytes) -> tuple[str, list[int]]:
         raise schema_error("deck", [{"file": "deck", "row": None, "column": None,
                                      "problem": "This PDF has no text layer (scanned). Export it as Markdown."}])
     empty = [i for i, t in enumerate(pages, start=1) if not t.strip()]
-    return "\n".join(f"## Slide {i}\n{t}" for i, t in enumerate(pages, start=1)), empty
+    return "\n".join(f"## Slide {i}\n{_kpi_labels(t)}" for i, t in enumerate(pages, start=1)), empty
+
+
+def _kpi_labels(page: str) -> str:
+    """A KPI card prints its label above its value ("MRR" then "€42k"): join them into one line, "MRR: €42k", so
+    the value keeps its fact name. Only a short label without numbers, above a value line that names no fact."""
+    rows, out, i = page.splitlines(), [], 0
+    while i < len(rows):
+        label, value = rows[i].strip(), rows[i + 1].strip() if i + 1 < len(rows) else ""
+        if (0 < len(label) <= 40 and not find_tokens(label) and any_fact(label)
+                and find_tokens(value) and not any_fact(value)):
+            out.append(f"{label}: {value}")
+            i += 2
+        else:
+            out.append(rows[i])
+            i += 1
+    return "\n".join(out)

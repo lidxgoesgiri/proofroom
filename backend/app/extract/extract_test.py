@@ -262,3 +262,11 @@ def test_in_line_with_plan_is_an_actual_figure_and_a_keyword_never_takes_a_numbe
                    "Cash in bank at 30 September: €1.95M. Net burn for the month was €120k, in line with plan.\n"
                    "We plan to reach €100k MRR by the end of 2027.")
     assert facts == {("cash", "2026-09"): 1950000.0, ("net_burn", "2026-09"): 120000.0}
+
+
+def test_duplicate_numeric_value_with_different_units_on_same_line_is_verified():
+    line = deck_lines("## Slide 3 — Traction (October 2026)\n10 paying customers, 10% MoM growth")[0]
+    growth = Candidate(key="growth_mom", value_text="10%", period=None, line_id=line.id, quote="10% MoM growth")
+    v, why = verify(growth, {line.id: line})
+    assert v is not None, why
+    assert v.token.percent is True

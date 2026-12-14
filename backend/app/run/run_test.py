@@ -359,3 +359,17 @@ def test_a_200_that_is_not_json_falls_back(monkeypatch):
     monkeypatch.setattr(llm_client.httpx, "post", lambda *a, **k: httpx.Response(200, text="<html>busy</html>"))
     with pytest.raises(LLMUnavailableError):
         llm_client.chat("https://api.example.test/v1", "k", "m", [{"role": "user", "content": "x"}], 10)
+
+
+def test_real_pdf_deck_upload_extracts_facts_including_multiline_kpi():
+    from app.testkit.pdf import text_pdf
+
+    deck = text_pdf([["Traction (October 2026)", "MRR", "€42k", "ARR: €380k"]])
+    files = [f for f in upload_files() if f[0] not in ("deck", "updates")] + [("deck", ("deck.pdf", deck))]
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert ("mrr", 42000) in {(f["fact"], f["value"]) for f in body["facts"] if f["source"]["doc"] == "deck.pdf"}, \
+        "the KPI card's label sits on the line above its value"
+    arr = next(x for x in body["conflicts"] if x["rule"] == "ARR_VS_MRR")
+    assert any(o["doc"] == "deck.pdf" and o["value"] == 380000 for o in arr["options"])
