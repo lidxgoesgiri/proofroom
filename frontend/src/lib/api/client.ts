@@ -133,16 +133,21 @@ export async function runDemoDataRoom(): Promise<RunResult> {
   return (await res.json()) as RunResult;
 }
 
-/** Impact of one decision, recomputed with the founder's other decisions so far (the same inputs export uses). */
+/**
+ * Impact of one decision, recomputed with the founder's other decisions so far (the same inputs export uses).
+ * An aborted signal rejects with an AbortError, which callers ignore: a newer choice replaced this preview.
+ */
 export async function previewDecision(
   run: RunResult,
   decision: Decision,
   decisions: Decision[] = [],
+  signal?: AbortSignal,
 ): Promise<PreviewResult> {
   const res = await fetch("/api/v1/runs/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ run, decision, decisions }),
+    signal,
   });
 
   if (!res.ok) throw await parseError(res);

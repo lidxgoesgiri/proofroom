@@ -44,4 +44,21 @@ describe("ExportGate", () => {
     await user.click(screen.getByRole("button", { name: "Go to C-07" }));
     expect(onSelectConflict).toHaveBeenLastCalledWith("C-07");
   });
+
+  it("marks the Export button busy and disabled while the export runs", () => {
+    render(
+      <ExportGate
+        criticalTotal={10}
+        criticalLeft={0}
+        warningsTotal={12}
+        warningsDecided={0}
+        exporting
+        gateProblem={null}
+        onExport={() => {}}
+      />,
+    );
+    const button = screen.getByTestId("export-button");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+  });
 });

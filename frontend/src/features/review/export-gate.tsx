@@ -115,6 +115,7 @@ export function ExportGate({
             size="default"
             className="min-w-[136px]"
             disabled={!unlocked || exporting}
+            aria-busy={exporting}
             onClick={onExport}
             data-testid="export-button"
           >

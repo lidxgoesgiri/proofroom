@@ -258,41 +258,48 @@ export function ConflictCard({
   const draftSignature = previewDraft
     ? `${previewDraft.type}:${previewDraft.chosen_fact ?? ""}:${previewDraft.value ?? ""}`
     : null;
+  // Only the values of the other decisions change a preview. This card's own saved decision, or evidence typed
+  // on another card, must not send it again.
+  const othersSignature = (allDecisions ?? [])
+    .filter((d) => d.conflict_id !== conflict.id)
+    .map((d) => `${d.conflict_id}:${d.type}:${d.chosen_fact ?? ""}:${d.value ?? ""}`)
+    .sort()
+    .join("|");
 
-  // Live impact preview whenever a candidate numeric choice is active
+  // Live impact preview whenever a candidate numeric choice is active: one request per real change, and a newer
+  // change or a closed card aborts the request still in flight.
   useEffect(() => {
     if (!previewDraft || !draftSignature) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setPreviewLoading(true);
       try {
         const others = (allDecisions ?? []).filter((d) => d.conflict_id !== conflict.id);
-        const res = await previewDecision(run, previewDraft, others);
-        if (!cancelled) {
+        const res = await previewDecision(run, previewDraft, others, controller.signal);
+        if (!controller.signal.aborted) {
           setPreview(res);
           setPreviewError(null);
         }
       } catch (err) {
-        if (!cancelled) {
-          setPreview(null);
-          setPreviewError(
-            err instanceof ApiProblemError
-              ? err.message
-              : "the server could not be reached.",
-          );
-        }
+        if (controller.signal.aborted) return; // AbortError: this preview was replaced
+        setPreview(null);
+        setPreviewError(
+          err instanceof ApiProblemError
+            ? err.message
+            : "the server could not be reached.",
+        );
       } finally {
-        if (!cancelled) setPreviewLoading(false);
+        if (!controller.signal.aborted) setPreviewLoading(false);
       }
     }, selection.kind === "enter_value" ? 260 : 40);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftSignature, run, allDecisions]);
+  }, [draftSignature, othersSignature, run]);
 
   const activePreview = draftSignature ? preview : null;
   const activePreviewLoading = Boolean(draftSignature) && previewLoading;

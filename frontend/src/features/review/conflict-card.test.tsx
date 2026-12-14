@@ -410,7 +410,61 @@ describe("ConflictCard human checkpoint (UI-06)", () => {
       mockRun,
       expect.objectContaining({ conflict_id: "C-06", value: 504000 }),
       [other],
+      expect.any(AbortSignal),
     ]);
+  });
+
+  it("previews once per real change, not again when only this card's own decision or evidence changes", async () => {
+    const user = userEvent.setup();
+    const other: Decision = {
+      conflict_id: "C-03",
+      type: "choose_value",
+      chosen_fact: "financial_model.csv#2026-10:net_burn",
+      value: 60000,
+      evidence: { document: "Bank statement, Oct 2026", kind: "bank" },
+    };
+    vi.mocked(previewDecision).mockClear();
+    const card = (decisions: Decision[]) => (
+      <MotionPreferencesProvider>
+        <ConflictCard
+          run={mockRun}
+          conflict={mockConflict}
+          isOpen
+          onToggleOpen={() => {}}
+          onDecide={() => {}}
+          allDecisions={decisions}
+        />
+      </MotionPreferencesProvider>
+    );
+    const { rerender } = render(card([other]));
+    await user.click(screen.getAllByRole("radio")[1]);
+    await vi.waitFor(() => expect(previewDecision).toHaveBeenCalledTimes(1));
+
+    const own: Decision = { conflict_id: "C-06", type: "choose_value", chosen_fact: "x", value: 504000 };
+    rerender(card([other, own])); // deciding this card adds its own decision to the list
+    rerender(card([{ ...other, evidence: { document: "Qonto statement", kind: "bank" } }, own]));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(previewDecision).toHaveBeenCalledTimes(1);
+
+    rerender(card([{ ...other, value: 62000 }, own])); // another card's value changed: derived facts change
+    await vi.waitFor(() => expect(previewDecision).toHaveBeenCalledTimes(2));
+  });
+
+  it("aborts a preview still in flight when the card closes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(previewDecision).mockClear();
+    vi.mocked(previewDecision).mockImplementationOnce(() => new Promise(() => {}));
+    const { unmount } = render(
+      <MotionPreferencesProvider>
+        <ConflictCard run={mockRun} conflict={mockConflict} isOpen onToggleOpen={() => {}} onDecide={() => {}} />
+      </MotionPreferencesProvider>,
+    );
+    await user.click(screen.getAllByRole("radio")[1]);
+    await vi.waitFor(() => expect(previewDecision).toHaveBeenCalledTimes(1));
+    const signal = vi.mocked(previewDecision).mock.calls[0][3] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
   });
 
   it("warns in the impact preview when the choice disagrees with an earlier decision", async () => {

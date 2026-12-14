@@ -230,19 +230,24 @@ export function UploadWorkbench({
     e.target.value = "";
   };
 
-  const handleDownloadTemplate = async (templateName: string) => {
+  const handleDownloadTemplate = async (slot: SlotSpec) => {
+    const templateName = slot.templateName;
     try {
-      setTemplateStatus(`Downloading ${templateName}…`);
+      setTemplateStatus(`Downloading ${slot.id === "updates" ? "sample updates" : templateName}…`);
       const docs = await getDemoDocuments();
+      if (slot.id === "updates") {
+        // all three months, so the full demo (22 conflicts) can be rebuilt from this page
+        const names = Object.keys(docs.updates).sort();
+        for (const name of names) triggerDownload(docs.updates[name], name, "text/markdown;charset=utf-8");
+        setTemplateStatus(`Downloaded ${names.length} sample updates (${names.join(", ")})`);
+        return;
+      }
       if (templateName === "cap_table.csv") {
         triggerDownload(docs.cap_table, "cap_table.csv", "text/csv;charset=utf-8");
       } else if (templateName === "financial_model.csv") {
         triggerDownload(docs.financial_model, "financial_model.csv", "text/csv;charset=utf-8");
-      } else if (templateName === "deck.md") {
-        triggerDownload(docs.deck, "deck.md", "text/markdown;charset=utf-8");
       } else {
-        const oct = docs.updates["2026-10.md"] ?? Object.values(docs.updates)[0] ?? "";
-        triggerDownload(oct, "2026-10.md", "text/markdown;charset=utf-8");
+        triggerDownload(docs.deck, "deck.md", "text/markdown;charset=utf-8");
       }
       setTemplateStatus(`Downloaded ${templateName}`);
     } catch {
@@ -461,10 +466,18 @@ export function UploadWorkbench({
                             <div className="flex items-center">
                               <button
                                 type="button"
-                                onClick={() => handleDownloadTemplate(slot.templateName)}
+                                onClick={() => handleDownloadTemplate(slot)}
                                 className="pr-pressable inline-flex min-h-[30px] items-center gap-1 rounded-[6px] px-2 text-[12px] font-medium text-muted hover:text-ink cursor-pointer"
-                                aria-label={`Download sample ${slot.templateName}`}
-                                title={`Download sample ${slot.templateName} (demo file with planted contradictions)`}
+                                aria-label={
+                                  slot.id === "updates"
+                                    ? "Download sample updates"
+                                    : `Download sample ${slot.templateName}`
+                                }
+                                title={
+                                  slot.id === "updates"
+                                    ? "Download the three sample investor updates (demo files with planted contradictions)"
+                                    : `Download sample ${slot.templateName} (demo file with planted contradictions)`
+                                }
                               >
                                 <Download className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                                 <span>Sample</span>
@@ -640,7 +653,7 @@ export function UploadWorkbench({
                   {templateStatus ??
                     "Sample files are the Brindille SAS demo, with planted contradictions. Blank files have headers and labels only."}
                 </p>
-                <Button type="submit" variant="primary" size="lg">
+                <Button type="submit" variant="primary" size="lg" disabled={submitting} aria-busy={submitting}>
                   Run tie-out check
                 </Button>
               </div>
