@@ -32,7 +32,7 @@ also bring their own Groq or OpenRouter key for one run; it is never stored or l
 
 | Part | State |
 | --- | --- |
-| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of six data rooms (two held out) |
+| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of seven data rooms (two in narrative prose) |
 | Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), checkpoint review (`/review`), export report (`/report`), Vitest + Playwright e2e |
 | API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
 | CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval, frontend typecheck/lint/test/build |
