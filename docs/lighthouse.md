@@ -50,6 +50,24 @@ sooner, so Next.js starts prefetching the linked routes before headless Chrome p
 simulation then counts those prefetches toward the first paint. The third run, where the prefetch started later,
 scored 100 with 0.9 s.
 
+## December 15: nonce-based Content Security Policy
+
+Scripts are now allowed by a nonce that `src/proxy.ts` generates for every page request, instead of
+`'unsafe-inline'`. A nonce has to be unique per response, so every page now renders on request rather than at
+build time. The build before this change and the build after it were audited in alternation on the same machine
+(Performance category only, three runs each, medians):
+
+| Route | Performance before → after | Server response time before → after |
+| --- | ---: | ---: |
+| `/` (Landing) | 98 → 100 | 4 ms → 10 ms |
+| `/workspace` | 100 → 100 | 3 ms → 8 ms |
+| `/review` | 100 → 100 | 3 ms → 9 ms |
+| `/report` | 100 → 100 | 2 ms → 9 ms |
+
+These are `next start` figures on a laptop. On Vercel the pages are no longer served from the CDN cache: each
+page request runs the proxy and a server render, so the response time there includes a function invocation and
+has not been measured yet.
+
 ## Notes
 
 - ScrollTrigger and Lenis are dynamically imported only on `/`. Only `/review` loads GSAP core and Flip;
