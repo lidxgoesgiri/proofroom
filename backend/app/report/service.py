@@ -63,9 +63,21 @@ def fact_sheet(run: RunResult, conflicts: list[Conflict], decisions: dict[str, D
     return rows
 
 
+def overrides(conflicts: list[Conflict], decisions: dict[str, Decision]) -> dict[tuple[str, str | None], float]:
+    """(fact, month) -> decided value, the inputs derived facts use before the financial model.
+    Conflicts come critical first, so a critical card's value wins over a warning's for the same fact and month."""
+    out: dict[tuple[str, str | None], float] = {}
+    for c in conflicts:
+        value = _resolved(c, decisions[c.id]) if c.id in decisions else None
+        if value is not None:
+            out.setdefault((c.fact, c.as_of), value)
+    return out
+
+
 def _all_fixes(run: RunResult, conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[FixItem]:
-    """Every document change each decision implies on its own; fix_list keeps one per figure."""
+    """Every document change each decision implies, given the others; fix_list keeps one per figure."""
     out: list[FixItem] = []
+    decided = overrides(conflicts, decisions)
     for c in conflicts:
         d = decisions.get(c.id)
         if not d or d.type == "defer":
@@ -78,7 +90,7 @@ def _all_fixes(run: RunResult, conflicts: list[Conflict], decisions: dict[str, D
                                        note=f"Label the figure with its definition: {definition}", conflict_id=c.id))
             continue
         value = _resolved(c, d)
-        derived = impact.derived_facts(run.facts, c.fact, c.as_of, value) if value is not None else []
+        derived = impact.derived_facts(run.facts, c.fact, c.as_of, value, decided) if value is not None else []
         out.extend(impact.documents_to_fix(run.facts, c, value, derived))
     return out
 
@@ -96,6 +108,7 @@ def _settings(run: RunResult, conflicts: list[Conflict],
         return "" if CATALOG[fact][2] else as_of or ""  # cap table facts have no month to compare
 
     ix = Index(run.facts)
+    decided = overrides(conflicts, decisions)
     out: dict[Figure, list[tuple[str, int, str, float]]] = {}
     for c in conflicts:
         value = _resolved(c, decisions[c.id]) if c.id in decisions else None
@@ -105,7 +118,7 @@ def _settings(run: RunResult, conflicts: list[Conflict],
             if not o.derived:
                 out.setdefault((o.doc, o.location, c.fact, o.value), []).append(
                     (month(c.fact, c.as_of), 0, c.id, value))
-        for a in impact.derived_facts(run.facts, c.fact, c.as_of, value):
+        for a in impact.derived_facts(run.facts, c.fact, c.as_of, value, decided):
             for f in ix.at(a.fact, a.as_of):
                 if f.source.doc != MODEL:
                     out.setdefault((f.source.doc, f.source.location, f.fact, f.value), []).append(

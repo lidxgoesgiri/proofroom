@@ -24,31 +24,38 @@ def _model(ix: Index, key: str, month: str | None) -> float | None:
     return found[0].value if found else None
 
 
-def derived_facts(facts: list[Fact], key: str, month: str | None, value: float) -> list[AffectedFact]:
+def derived_facts(facts: list[Fact], key: str, month: str | None, value: float,
+                  overrides: dict[tuple[str, str | None], float] | None = None) -> list[AffectedFact]:
+    """Facts recomputed from one decided value. Other inputs come from `overrides` (the founder's other decisions,
+    keyed by fact and month) before the financial model, so consistent decisions recompute consistent values."""
     ix = Index(facts)
+    decided = overrides or {}
     out: list[AffectedFact] = []
+
+    def model(fact: str, m: str | None) -> float | None:
+        return decided[(fact, m)] if (fact, m) in decided else _model(ix, fact, m)
 
     def add(fact: str, m: str | None, v: float, formula: str) -> None:
         out.append(AffectedFact(fact=fact, as_of=m, value=round(v, 4), unit=CATALOG[fact][1], formula=formula))
 
     if key == "mrr":
         add("arr", month, value * 12, f"12 × {fmt(value, 'EUR')}")
-        before = _model(ix, "mrr", prev_month(month)) if month else None
+        before = model("mrr", prev_month(month)) if month else None
         if before:
             add("growth_mom", month, (value / before - 1) * 100,
                 f"{fmt(value, 'EUR')} ÷ {fmt(before, 'EUR')} − 1")
-        customers = _model(ix, "paying_customers", month)
+        customers = model("paying_customers", month)
         if customers:
             add("arpa", month, value / customers, f"{fmt(value, 'EUR')} ÷ {customers:,.0f} customers")
     elif key == "arr":
         add("mrr", month, value / 12, f"{fmt(value, 'EUR')} ÷ 12")
     elif key in ("cash", "net_burn"):
-        cash = value if key == "cash" else _model(ix, "cash", month)
-        burn = value if key == "net_burn" else _model(ix, "net_burn", month)
+        cash = value if key == "cash" else model("cash", month)
+        burn = value if key == "net_burn" else model("net_burn", month)
         if cash and burn and burn > 0:
             add("runway_months", month, cash / burn, f"{fmt(cash, 'EUR')} ÷ {fmt(burn, 'EUR')}")
     elif key == "paying_customers" and value > 0:
-        mrr = _model(ix, "mrr", month)
+        mrr = model("mrr", month)
         if mrr:
             add("arpa", month, mrr / value, f"{fmt(mrr, 'EUR')} ÷ {value:,.0f} customers")
     elif key == "fully_diluted_shares" and value > 0:

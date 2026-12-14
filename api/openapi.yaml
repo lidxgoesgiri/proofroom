@@ -614,6 +614,12 @@ components:
           $ref: '#/components/schemas/RunResult'
         decision:
           $ref: '#/components/schemas/Decision'
+        decisions:
+          description: The founder's other decisions so far. Their values replace the financial model's when
+            derived facts are recomputed, so a preview matches what the export will check.
+          items:
+            $ref: '#/components/schemas/Decision'
+          type: array
       type: object
       required:
       - run
