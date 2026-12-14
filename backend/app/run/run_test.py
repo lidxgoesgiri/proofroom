@@ -359,13 +359,67 @@ def test_hosted_deployments_refuse_the_dev_secret(monkeypatch):
 
 
 def test_a_200_that_is_not_json_falls_back(monkeypatch):
+    from contextlib import nullcontext
+
     import httpx
 
     from app.platform.llm import client as llm_client
 
-    monkeypatch.setattr(llm_client.httpx, "post", lambda *a, **k: httpx.Response(200, text="<html>busy</html>"))
-    with pytest.raises(LLMUnavailableError):
+    monkeypatch.setattr(llm_client.httpx, "stream",
+                        lambda *a, **k: nullcontext(httpx.Response(200, text="<html>busy</html>")))
+    with pytest.raises(LLMUnavailableError, match="invalid json"):
         llm_client.chat("https://api.example.test/v1", "k", "m", [{"role": "user", "content": "x"}], 10)
+
+
+def test_a_reply_that_trickles_whitespace_still_stops_at_the_call_timeout():
+    """OpenRouter sends whitespace while a non-streaming call runs, so httpx's per-read timeout never fires."""
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from app.platform.llm import client as llm_client
+
+    class Trickle(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.end_headers()
+            try:
+                for _ in range(100):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(0.05)
+            except OSError:  # the client hung up
+                pass
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Trickle)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    try:
+        start = time.monotonic()
+        with pytest.raises(LLMUnavailableError, match="timeout"):
+            llm_client.chat(f"http://127.0.0.1:{server.server_port}/v1", "", "m", [{"role": "user", "content": "x"}],
+                            10, timeout=0.3)
+        assert time.monotonic() - start < 2
+    finally:
+        server.shutdown()
+
+
+def test_text_that_cannot_be_encoded_fails_the_step_before_any_request():
+    from app.platform.llm import client as llm_client
+
+    with pytest.raises(LLMUnavailableError, match="unencodable text"):  # a lone surrogate, as a broken PDF can give
+        llm_client.chat("https://api.example.test/v1", "", "m", [{"role": "user", "content": "\ud800"}], 10)
+
+
+def test_a_byok_key_with_a_non_ascii_character_falls_back_instead_of_a_500():
+    r = c.post("/api/v1/runs", files=upload_files(), headers={"X-Groq-Key": "gsk_clé".encode("latin-1")})
+    assert r.status_code == 200, r.json()
+    usage = r.json()["usage"]
+    assert usage["mode"] == "regex"
+    assert usage["fallback_path"][:3] == ["byok/gpt-oss-20b:non-ascii key", "byok/qwen3.8-27b:non-ascii key", "regex"]
 
 
 def test_real_pdf_deck_upload_extracts_facts_including_multiline_kpi():
