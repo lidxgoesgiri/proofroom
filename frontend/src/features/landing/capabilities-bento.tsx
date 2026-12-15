@@ -259,15 +259,15 @@ export function CapabilitiesBento() {
             <div className="space-y-3 rounded-[10px] border border-rule bg-sheet p-4">
               <div
                 data-bento-row
-                className="flex items-center justify-between text-[12px] will-change-transform"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px] will-change-transform"
               >
-                <span className="inline-flex items-center gap-2 font-mono text-ink">
+                <span className="inline-flex items-center gap-2 whitespace-nowrap font-mono text-ink">
                   <SourceBadge code="A" />
                   deck.md · Slide 3
                 </span>
-                <span className="inline-flex items-center gap-1 text-tick">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-tick">
                   <QuoteVerifiedMark className="text-tick" />
-                  43 / 43 verified
+                  43 / 43 run quotes verified
                 </span>
               </div>
               <div
