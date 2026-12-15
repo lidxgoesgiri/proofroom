@@ -74,6 +74,7 @@ def sentence_names(line: Line, t: Token, key: str) -> bool:
 
 # Revenue and burn add up over months, unlike MRR or cash at a date: "Q3 revenue €615k" is three months of revenue.
 _SUMS = {"revenue", "net_burn"}
+PERIOD_TOTAL = "a total over several months, not one month's figure"
 _MONTH_STEM = r"(?:jan|f[eé]v|feb|mar|apr|avr|may|mai|jun|juin|jul|juil|aug|ao[uû]|sep|oct|nov|dec|d[eé]c)"
 _SEVERAL_MONTHS = re.compile(
     rf"\b(?:Q[1-4]|H[12]|YTD|quarter(?:ly)?|trimestr(?:e|iel)|semest(?:er|re)|year[- ]to[- ]date)\b|"
@@ -116,7 +117,7 @@ def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
     if not kind_ok(CATALOG[c.key][0], token):
         return None, "unit does not fit the fact"
     if c.key in _SUMS and _SEVERAL_MONTHS.search(_sentence(line, token)):
-        return None, "a total over several months, not one month's figure"
+        return None, PERIOD_TOTAL
     # 4. keyword: the quote, its own sentence or the slide title names the claimed fact; a table cell needs its own
     # column to name it
     named = keywords.mentions(column, c.key) if column else (

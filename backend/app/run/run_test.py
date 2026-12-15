@@ -460,6 +460,15 @@ def test_round_terms_card_says_the_cap_table_must_include_the_round_being_raised
     assert "pro-forma" in card["detail"], "a cap table from before the round shows the previous round"
 
 
+def test_a_quarter_total_that_is_not_compared_is_listed_under_not_checked():
+    deck = "# Deck\n\n## Slide 3 — Traction (October 2026)\n- Q3 2026 Total GAAP Revenue (Jul–Sep): €615,000\n"
+    files = [f for f in upload_files() if f[0] not in ("deck", "updates")] + [("deck", ("deck.md", deck))]
+    body = c.post("/api/v1/runs", files=files).json()
+    notes = [n for n in body["not_checked"] if "615,000" in n]
+    assert len(notes) == 1 and "not compared" in notes[0] and "Slide 3" in notes[0]
+    assert not any(f["value"] == 615000 for f in body["facts"]), "a quarter's revenue is not one month's"
+
+
 def test_demo_cap_table_lists_unconverted_bsa_air_in_not_checked():
     live = c.post("/api/v1/runs", files=upload_files()).json()
     recorded = c.get("/api/v1/demo").json()["recorded_run"]

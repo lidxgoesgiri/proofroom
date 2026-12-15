@@ -19,7 +19,8 @@
 
 - Every candidate fact, from the model or from regex, passes four checks before it is shown: its quote is in its
   line, its number is in its quote, its unit fits the fact, and the quote or slide title names the fact. Revenue or
-  burn stated as a total over several months (Q3, year to date, Jul–Sep) is never taken as one month's figure.
+  burn stated as a total over several months (Q3, year to date, Jul–Sep) is never taken as one month's figure;
+  totals are not compared, and each such line is listed under *Not checked*.
   Failures are counted in `usage.rejected_facts` and never shown.
 - The model only copies `value_text`; code parses and converts it.
 - Prompt injection: deck and update text is untrusted input. HTML comments and tags are stripped before anything is
