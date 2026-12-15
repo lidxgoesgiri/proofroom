@@ -36,7 +36,7 @@ also bring their own Groq or OpenRouter key for one run; it is never stored or l
 
 | Part | State |
 | --- | --- |
-| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of six data rooms (A–C core, D regression, E prompt-injection, F held-out narrative) |
+| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of seven data rooms (A–C core, D regression, E prompt-injection, F and G narrative prose) |
 | Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), upload and bring-your-own-key workspace (`/workspace`), checkpoint review (`/review`), export report (`/report`), custom 404, Vitest + Playwright e2e |
 | API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
 | CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, Postman sync check, eval (regex and recorded replies), frontend typecheck/lint/test/build, Playwright e2e |
@@ -50,7 +50,7 @@ also bring their own Groq or OpenRouter key for one run; it is never stored or l
 | [Time-Saved Report](docs/submission/time-saved-report.md) | Manual review vs Proofroom on two equivalent synthetic data rooms, with the stopwatch pilot protocol |
 | [Human Judgment](docs/submission/human-judgment.md) | What the code does, what the founder decides, and the nine checkpoint rules, with the export gate enforced on the server |
 | [Responsible AI](docs/submission/responsible-ai.md) | Data used, privacy, reliability safeguards including prompt-injection defence, known limits, failure cases and bias |
-| [Evaluation](docs/eval.md) | Reproducible benchmark on rooms A–F, including the held-out narrative room F |
+| [Evaluation](docs/eval.md) | Reproducible benchmark on rooms A–G, before and after extractor 2.3.0, including the narrative-prose rooms F and G |
 | [Lighthouse audit](docs/lighthouse.md) | Lighthouse scores, live response times and the content security policy on Vercel |
 
 ## Declared third-party libraries and components
@@ -101,8 +101,10 @@ flowchart LR
 ```
 
 Evaluation ([docs/eval.md](docs/eval.md)): on the demo, clean and French-format rooms the free model finds every
-planted contradiction with no false alarm. On a held-out room written as narrative prose it finds 10 of 16 and regex
-alone 8 of 16, still with no false alarm: verification drops any figure it cannot trace to a verbatim quote.
+planted contradiction with no false alarm. On two rooms written as narrative prose, extractor 2.3.0 finds 13 of 16
+and 14 of 15 (regex alone: 8 and 11), still with no false alarm: verification drops any figure it cannot trace to a
+verbatim quote. Neither room is held out for 2.3.0: F's misses chose its two changes, and they were finished after
+G's first results were known.
 
 Only the extract module calls an LLM, and it only sends deck and update text. Cap table and financial model never
 leave the backend. There is no database and no file storage: the browser keeps the signed run result, and the

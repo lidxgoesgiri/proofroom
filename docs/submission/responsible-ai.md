@@ -36,13 +36,15 @@
   value (a KPI card) is read as one line; multi-column slides can still be read out of order.
 - Convertible instruments: BSA AIR or SAFE money with no shares yet is listed under *Not checked*. Dilution after
   conversion is not modeled, so founder ownership "after the round" can legitimately differ from the cap table.
-- On the held-out narrative room F the free model found 10 of 16 contradictions (62.5%) and regex alone 8 (50%),
-  both without a false alarm ([eval](../eval.md)). The model misses figures whose keyword sits far from the number
-  or only in a slide title: it shortens the quote, and verification rejects any quote without the keyword. The
-  design accepts a missed contradiction rather than show a number it cannot trace to a verbatim quote.
-- On room D extractor 2.2.0 finds 18 of 19 (all 13 critical). D was used to fix extractor 2.1.0, so it measures
-  regressions, not generalization. Amounts in $, £, USD, GBP or CHF are not read; their lines are listed under
-  *Not checked*.
+- On the narrative rooms F and G, extractor 2.3.0 with the free model finds 13 of 16 and 14 of 15 contradictions,
+  every critical one, and regex alone 8 and 11, all without a false alarm ([eval](../eval.md)). It still misses
+  quotes the model shortens with "...", which are not verbatim, and figures on a line with neither a unit nor a fact
+  keyword, which are never read. F's misses chose the 2.3.0 changes, which were finished after G's first results
+  were known, so neither room measures unseen prose any more. The design accepts a missed contradiction rather than
+  show a number it cannot trace to a verbatim quote.
+- On room D extractor 2.3.0 finds all 19 contradictions, 13 of them critical (2.2.0 found 18, every critical one
+  among them). D was used to fix extractor 2.1.0, so it measures regressions, not generalization. Amounts in $, £,
+  USD, GBP or CHF are not read; their lines are listed under *Not checked*.
 - Only the three latest investor updates are read; older ones are listed under *Not checked*.
 - Months: a fact without a month in its line, slide or file name inherits the document's month, which can be wrong.
 - Projections are filtered by words such as "target", "plan", "aim". A projection phrased without them could be

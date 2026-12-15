@@ -1,0 +1,31 @@
+{"deck": [
+ {"key": "mrr", "value_text": "€58.6k", "period": "2026-09", "line_id": "deck:s3:l1", "quote": "monthly recurring revenue to €58.6k"},
+ {"key": "mrr", "value_text": "€38k", "period": "2026-01", "line_id": "deck:s3:l1", "quote": "monthly recurring revenue to €58.6k in September, up from €38k"},
+ {"key": "arr", "value_text": "€850k", "period": "2026-09", "line_id": "deck:s3:l2", "quote": "€850k of ARR"},
+ {"key": "growth_mom", "value_text": "12%", "period": "2026-09", "line_id": "deck:s3:l3", "quote": "Month over month, and despite the end of the sailing season, MRR kept growing by 12%"},
+ {"key": "arpa", "value_text": "560 €", "period": "2026-09", "line_id": "deck:s4:l1", "quote": "le panier moyen atteint 560 €"},
+ {"key": "headcount", "value_text": "25", "period": "2026-09", "line_id": "deck:s5:l1", "quote": "Nous sommes 25 à bord"},
+ {"key": "runway_months", "value_text": "14 months", "period": "2026-09", "line_id": "deck:s6:l1", "quote": "our runway stands at 14 months"},
+ {"key": "round_size", "value_text": "€2.4M", "period": null, "line_id": "deck:s7:l1", "quote": "raising €2.4M"},
+ {"key": "pre_money", "value_text": "€10M", "period": null, "line_id": "deck:s7:l1", "quote": "€10M pre-money"},
+ {"key": "option_pool", "value_text": "10 %", "period": null, "line_id": "deck:s7:l2", "quote": "Nos BSPCE, attribués et à attribuer, représentent 10 %"},
+ {"key": "founder_ownership", "value_text": "58%", "period": null, "line_id": "deck:s7:l3", "quote": "founders hold 58%"}
+],
+"updates": [
+ {"key": "mrr", "value_text": "€58.6k", "period": "2026-09", "line_id": "update:2026-09:l7", "quote": "MRR: €58.6k"},
+ {"key": "growth_mom", "value_text": "6%", "period": "2026-09", "line_id": "update:2026-09:l7", "quote": "+6% month over month"},
+ {"key": "revenue", "value_text": "€68.2k", "period": "2026-09", "line_id": "update:2026-09:l8", "quote": "Revenue: €68.2k"},
+ {"key": "headcount", "value_text": "22", "period": "2026-09", "line_id": "update:2026-09:l9", "quote": "Headcount: 22"},
+ {"key": "net_burn", "value_text": "€64k", "period": "2026-09", "line_id": "update:2026-09:l11", "quote": "Net burn for September came to €64k"},
+ {"key": "cash", "value_text": "€693k", "period": "2026-09", "line_id": "update:2026-09:l13", "quote": "€693k of cash"},
+ {"key": "mrr", "value_text": "61 900 €", "period": "2026-10", "line_id": "update:2026-10:l5", "quote": "le MRR atteint 61 900 €"},
+ {"key": "cash", "value_text": "674 k€", "period": "2026-10", "line_id": "update:2026-10:l7", "quote": "La trésorerie disponible au 31 octobre, en attendant le premier versement de Pertuis Ventures que nous prévoyons début décembre, s'élevait à 674 k€"},
+ {"key": "net_burn", "value_text": "79 k€", "period": "2026-10", "line_id": "update:2026-10:l9", "quote": "burn net de 79 k€"},
+ {"key": "runway_months", "value_text": "8 mois", "period": "2026-10", "line_id": "update:2026-10:l9", "quote": "environ 8 mois de runway"},
+ {"key": "paying_customers", "value_text": "131", "period": "2026-10", "line_id": "update:2026-10:l11", "quote": "131 clients payants"},
+ {"key": "revenue", "value_text": "63 100 €", "period": "2026-10", "line_id": "update:2026-10:l12", "quote": "CA du mois : 63 100 €"},
+ {"key": "mrr", "value_text": "€64,800", "period": "2026-11", "line_id": "update:2026-11:l7", "quote": "MRR: €64,800"},
+ {"key": "paying_customers", "value_text": "141", "period": "2026-11", "line_id": "update:2026-11:l8", "quote": "Customers: 141"},
+ {"key": "revenue", "value_text": "€66.0k", "period": "2026-11", "line_id": "update:2026-11:l9", "quote": "Revenue: €66.0k"},
+ {"key": "cash", "value_text": "€532k", "period": "2026-11", "line_id": "update:2026-11:l11", "quote": "Cash closed November at €532k"}
+]}

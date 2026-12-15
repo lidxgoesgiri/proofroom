@@ -8,4 +8,5 @@ extractor cannot pair. The answer key comes from an ideal reading run through th
 of its 31 candidate facts passes the four quote checks.
 
 Rules for this room: it is never used to tune `app/extract/prompt.md`, `keywords.py` or `regex.py`. `cmd/eval.py`
-reports it in every mode (`held_out_F`) and never gates the build on it.
+reports it in every mode (`held_out_F`) and never gates the build on it. Extractor 2.3.0 changed the verifier and
+added a regex backstop because of F's 2.2.0 misses, so F is no longer held out for 2.3.0 (see `docs/eval.md`).

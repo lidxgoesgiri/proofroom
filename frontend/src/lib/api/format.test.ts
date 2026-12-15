@@ -48,9 +48,9 @@ describe("formatValue", () => {
     expect(formatValue(45600, "EUR")).toBe("€45,600");
   });
 
-  it("says when the model's output limit left lines to the rule-based reader", () => {
-    const notice = runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "regex:unread-lines"] });
-    expect(notice).toMatch(/output limit/);
+  it("says when lines without a verified model figure went to the rule-based reader", () => {
+    const notice = runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "regex:backstop"] });
+    expect(notice).toMatch(/read without AI/);
   });
 });
 

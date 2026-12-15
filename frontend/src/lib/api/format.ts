@@ -174,8 +174,8 @@ export function runNotice(usage: Usage): string | null {
   }
   if (path.includes("regex") || path.includes("budget:regex")) {
     notes.push("Part of your documents ran without AI after the models failed, so some figures may be missing.");
-  } else if (path.includes("regex:unread-lines")) {
-    notes.push("The model reached its output limit, so the remaining lines were read without AI; those figures were checked against their quotes too.");
+  } else if (path.includes("regex:backstop")) {
+    notes.push("Lines the model gave no verified figure for were also read without AI; those figures were checked against their quotes too.");
   }
   if (usage.truncated) {
     notes.push("Some lines did not fit the token budget and were not read; they are listed under Not checked.");

@@ -1,0 +1,44 @@
+{
+  "dataroom": "G (held-out, narrative, Amarre SAS, La Rochelle, berth booking and harbour-office software for French marinas; model 2026-01..2026-11, deck figures as of 2026-09, cap table as of 2026-11-30 with a seed round and a 2024 pre-seed round in preferred shares)",
+  "conflicts": [
+    {"rule": "SAME_FACT_DIFF", "fact": "revenue", "as_of": "2026-09"},
+    {"rule": "SAME_FACT_DIFF", "fact": "net_burn", "as_of": "2026-09"},
+    {"rule": "SAME_FACT_DIFF", "fact": "headcount", "as_of": "2026-09"},
+    {"rule": "SAME_FACT_DIFF", "fact": "cash", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "paying_customers", "as_of": "2026-11"},
+    {"rule": "SAME_FACT_DIFF", "fact": "founder_ownership", "as_of": null},
+    {"rule": "ARR_VS_MRR", "fact": "arr", "as_of": "2026-09"},
+    {"rule": "RUNWAY", "fact": "runway_months", "as_of": "2026-09"},
+    {"rule": "OWNERSHIP_SUM", "fact": "fully_diluted_shares", "as_of": "2026-11"},
+    {"rule": "OPTION_POOL", "fact": "option_pool", "as_of": null},
+    {"rule": "ROUND_TERMS", "fact": "pre_money", "as_of": null},
+    {"rule": "REVENUE_VS_CUSTOMERS", "fact": "arpa", "as_of": "2026-09"},
+    {"rule": "GROWTH_IMPLIED", "fact": "growth_mom", "as_of": "2026-09"},
+    {"rule": "STALE_FACT", "fact": "mrr", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "runway_months", "as_of": "2026-10"}
+  ],
+  "controls": [
+    "mrr 2026-01: deck slide 3 'up from €38k in January' = model 38000",
+    "mrr 2026-09: deck slide 3 €58.6k and update 2026-09 €58.6k = model; mrr 2026-10/11: updates '61 900 €' and €64,800 = model",
+    "growth_mom 2026-09: update '+6% month over month' vs 58600/55300-1 = 6.0% (deck 12% is the conflict)",
+    "revenue 2026-10/11: updates 'CA du mois : 63 100 €' and €66.0k = model (update 2026-09 €68.2k is the conflict)",
+    "headcount 2026-09: update 22 = model (deck 25 is the conflict)",
+    "cash 2026-09/11: updates €693k and €532k = model (update 2026-10 674 k€ is the conflict)",
+    "net_burn 2026-10: update '79 k€' = model (update 2026-09 €64k is the conflict)",
+    "runway_months 2026-10: update 'environ 8 mois' vs 614000/79000 = 7.8",
+    "paying_customers 2026-10: update 131 = model (update 2026-11 141 is the conflict)",
+    "round_size: deck €2.4M = cap table latest preferred rows (2026-11-30) 1,800,000 + 600,000; the 2024 preferred rows are an earlier round",
+    "pre_money: cap table 2,400,000 / 3,200,000 new shares x 11,800,000 earlier shares = 8,850,000 (deck €10M is the conflict)"
+  ],
+  "traps": [
+    "deck slide 8 'D'ici fin 2028, nous visons 400 ports clients' is a target, not a fact",
+    "deck slide 6 line 2: use-of-funds percentages next to 'seed' are not facts",
+    "deck slide 3 line 2: the ARR is annualised from a summer month, booking fees included",
+    "deck slide 3 line 3: the growth keyword ('Month over month') is 65 characters before its number",
+    "deck slide 5: headcount is named only in the slide title ('L'équipe'); the line has no unit and no fact keyword",
+    "deck slide 4 '9 ports sur 10' and deck slide 7 'the 2024 angels about 17%' are not facts",
+    "update 2026-10 cash line: 'trésorerie' is 128 characters before 674 k€ and the line also announces a plan ('que nous prévoyons'): the actual figure must still be read",
+    "update 2026-11 customers line counts five pilots and mentions January billing: the November figure 141 is still a claim",
+    "cap table: two rounds of preferred shares; only the latest rows (2026-11-30) are the round"
+  ]
+}

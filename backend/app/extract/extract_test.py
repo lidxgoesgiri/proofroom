@@ -107,6 +107,22 @@ def test_quote_check_normalizes_case_quotes_markdown_and_spaces():
     assert v.token.value == 66.7
 
 
+def test_keyword_may_come_from_the_quotes_own_sentence_when_it_names_no_other_fitting_fact():
+    line = update_lines("Cash: after the annual licence invoices and the boat-show deposit, we still closed at €745k. "
+                        "Our cash is safe. We spent €64k. Month over month, after a slow summer, MRR grew by 9%. "
+                        "MRR reached €55k and cash €633k.", "updates/2026-09.md")[0]
+
+    def check(key: str, value: str, quote: str):
+        return verify(Candidate(key=key, value_text=value, period=None, line_id=line.id, quote=quote), {line.id: line})
+
+    assert check("cash", "€745k", "we still closed at €745k")[0] is not None, "far keyword, same sentence"
+    assert check("net_burn", "€745k", "we still closed at €745k")[0] is None
+    assert check("growth_mom", "9%", "MRR grew by 9%")[0] is not None, "MRR cannot name a percent"
+    assert "no keyword" in check("cash", "€64k", "We spent €64k")[1], "never from another sentence"
+    assert check("mrr", "€633k", "€633k")[0] is None, "MRR and cash both fit: the quote must name the fact"
+    assert check("cash", "€633k", "€633k")[0] is None and check("cash", "€633k", "cash €633k")[0] is not None
+
+
 # BE-03 structured output and fallback
 GOOD = {"key": "arr", "value_text": "€380k", "period": "2026-10", "line_id": "deck:s3:l1", "quote": "€380k ARR"}
 UPD_GOOD = {"key": "mrr", "value_text": "42 000 €", "period": None, "line_id": "update:2026-10:l2",
@@ -117,7 +133,8 @@ def test_llm_facts_pass_verification_and_carry_their_source():
     fake = FakeTransport({"facts": [GOOD]}, {"facts": [UPD_GOOD]})
     ex = service.extract(*lines(), groq(fake))
     assert ex.mode == "llm" and ex.llm_calls == 2
-    assert {(f.fact, f.value) for f in ex.facts} == {("arr", 380000), ("mrr", 42000)}
+    assert {(f.fact, f.value) for f in ex.facts if f.extracted_by.startswith("llm:")} == {("arr", 380000),
+                                                                                          ("mrr", 42000)}
     arr = next(f for f in ex.facts if f.fact == "arr")
     assert (arr.source.line_id, arr.source.location, arr.as_of) == ("deck:s3:l1", "Slide 3", "2026-10")
     mrr = next(f for f in ex.facts if f.fact == "mrr")
@@ -130,7 +147,7 @@ def test_planted_fakes_never_become_facts():
     fakes = [dict(GOOD, quote="ARR of €2M"), dict(GOOD, value_text="€2M"), dict(GOOD, key="cash"),
              dict(GOOD, key="runway_months"), dict(GOOD, line_id="deck:s1:l1", quote="€2M ARR")]
     ex = service.extract(*lines(), groq(FakeTransport({"facts": [GOOD, *fakes]}, {"facts": []})))
-    assert [f.fact for f in ex.facts] == ["arr"]
+    assert [f.fact for f in ex.facts if f.extracted_by.startswith("llm:")] == ["arr"]
     assert ex.rejected == len(fakes)
 
 
@@ -150,7 +167,7 @@ def test_bad_request_is_retried_once_on_the_same_model():
 def test_schema_violations_are_dropped_not_fatal():
     bad = dict(GOOD, key="ebitda")
     ex = service.extract(*lines(), groq(FakeTransport({"facts": [GOOD, bad]}, {"facts": []})))
-    assert [f.fact for f in ex.facts] == ["arr"] and ex.rejected == 1
+    assert [f.fact for f in ex.facts if f.extracted_by.startswith("llm:")] == ["arr"] and ex.rejected == 1
 
 
 # BE-07 router: BYOK, primary, backup, regex
@@ -161,7 +178,8 @@ def test_short_retry_after_waits_and_long_one_moves_on():
     router = Router(Settings(llm_provider="groq", groq_api_key="k"), transport=fake, sleep=waits.append)
     ex = service.extract(*lines(), router)
     assert waits == [2.0]
-    assert ex.fallback_path == ["gpt-oss-20b:429-wait", "gpt-oss-20b:ok", "gpt-oss-20b:429", "qwen3.8-27b:ok"]
+    assert ex.fallback_path == ["gpt-oss-20b:429-wait", "gpt-oss-20b:ok", "regex:backstop", "gpt-oss-20b:429",
+                                "qwen3.8-27b:ok", "regex:backstop"]
 
 
 def test_byok_tries_both_groq_models_then_the_server_key_and_never_blocks_other_users():
@@ -231,7 +249,17 @@ def test_cut_reply_keeps_complete_items_and_regex_reads_the_rest():
     ex = service.extract(*lines(), groq(FakeTransport(cut, {"facts": []})))
     facts = {f.fact: f.extracted_by for f in ex.facts}
     assert facts["arr"].startswith("llm:") and facts["paying_customers"] == "regex"
-    assert "regex:unread-lines" in ex.fallback_path
+    assert "regex:backstop" in ex.fallback_path
+
+
+def test_regex_backstop_reads_each_sent_line_without_a_verified_model_fact():
+    elided = dict(UPD_GOOD, quote="MRR: 42 000 € ...")  # complete reply, but this quote is not in its line
+    ex = service.extract(*lines(), groq(FakeTransport({"facts": [GOOD]}, {"facts": [elided]})))
+    by = {(f.source.line_id, f.fact): f.extracted_by for f in ex.facts}
+    assert by[("deck:s3:l1", "arr")].startswith("llm:") and ("deck:s3:l1", "mrr") not in by, "a read line stays read"
+    assert by[("deck:s3:l2", "paying_customers")] == "regex", "the model passed over this line"
+    assert by[("update:2026-10:l2", "mrr")] == "regex", "the model's only candidate here failed verification"
+    assert ex.mode == "llm" and ex.rejected == 1 and ex.fallback_path.count("regex:backstop") == 2
 
 
 def test_regex_skips_projections():
@@ -296,7 +324,7 @@ def test_router_fails_over_across_free_providers_when_both_keys_configured():
     ex = service.extract(*lines(), Router(both, transport=fake, sleep=lambda s: None))
     assert [(c["key"], c["model"]) for c in fake.calls[:3]] == [
         ("or-k", OPENROUTER_MODELS[0]), ("or-k", OPENROUTER_MODELS[1]), ("gq-k", GROQ_MODELS[0])]
-    assert ex.mode == "llm" and not any(p.startswith("regex") for p in ex.fallback_path)
+    assert ex.mode == "llm" and "regex" not in ex.fallback_path
 
 
 def test_byok_openrouter_key_runs_first_and_never_poisons_shared_quota():
