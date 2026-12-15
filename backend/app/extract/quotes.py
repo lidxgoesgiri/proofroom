@@ -1,4 +1,4 @@
-"""Verification: four checks every candidate fact must pass before it can be shown. Used for LLM and regex alike."""
+"""Verification: the checks every candidate fact must pass before it can be shown. Used for LLM and regex alike."""
 
 import re
 import unicodedata
@@ -59,13 +59,26 @@ class Verified:
     period: str | None
 
 
-def sentence_names(line: Line, t: Token, key: str) -> bool:
-    """The sentence of the line that holds the number names this fact and no other fact whose unit fits the number:
-    in "Cash: after paying the invoices, we closed at €745k" it names €745k; "MRR €55k and cash €633k" is ambiguous."""
+def _sentence(line: Line, t: Token) -> str:
     ends = [m.end() for m in SENTENCE_END.finditer(line.text)]
     start = max((e for e in ends if e <= t.start), default=0)
     stop = min((e for e in ends if e > t.start), default=len(line.text))
-    return {f for _, _, f in keywords.spans(line.text[start:stop]) if kind_ok(CATALOG[f][0], t)} == {key}
+    return line.text[start:stop]
+
+
+def sentence_names(line: Line, t: Token, key: str) -> bool:
+    """The sentence of the line that holds the number names this fact and no other fact whose unit fits the number:
+    in "Cash: after paying the invoices, we closed at €745k" it names €745k; "MRR €55k and cash €633k" is ambiguous."""
+    return {f for _, _, f in keywords.spans(_sentence(line, t)) if kind_ok(CATALOG[f][0], t)} == {key}
+
+
+# Revenue and burn add up over months, unlike MRR or cash at a date: "Q3 revenue €615k" is three months of revenue.
+_SUMS = {"revenue", "net_burn"}
+PERIOD_TOTAL = "a total over several months, not one month's figure"
+_MONTH_STEM = r"(?:jan|f[eé]v|feb|mar|apr|avr|may|mai|jun|juin|jul|juil|aug|ao[uû]|sep|oct|nov|dec|d[eé]c)"
+_SEVERAL_MONTHS = re.compile(
+    rf"\b(?:Q[1-4]|H[12]|YTD|quarter(?:ly)?|trimestr(?:e|iel)|semest(?:er|re)|year[- ]to[- ]date)\b|"
+    rf"\b{_MONTH_STEM}[a-zéû]*\.?\s?[-–—]\s?{_MONTH_STEM}", re.I)
 
 
 def _same(a: float, b: float) -> bool:
@@ -83,7 +96,7 @@ def _line_token(line: Line, quote: str, q: Token) -> Token:
 
 
 def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
-    """(verified fact, "") when all four checks pass, else (None, reason)."""
+    """(verified fact, "") when every check passes, else (None, reason)."""
     line = lines.get(c.line_id)
     if line is None:  # a shortened id ("l5") is recovered only when the quote sits in exactly one line
         matches = [x for x in lines.values() if norm(c.quote) in norm(x.text)]
@@ -103,6 +116,8 @@ def verify(c: Candidate, lines: dict[str, Line]) -> tuple[Verified | None, str]:
     # 3. unit: percent, months, EUR or a plain count, as the fact requires
     if not kind_ok(CATALOG[c.key][0], token):
         return None, "unit does not fit the fact"
+    if c.key in _SUMS and _SEVERAL_MONTHS.search(_sentence(line, token)):
+        return None, PERIOD_TOTAL
     # 4. keyword: the quote, its own sentence or the slide title names the claimed fact; a table cell needs its own
     # column to name it
     named = keywords.mentions(column, c.key) if column else (

@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.extract import keywords, prefilter, regex
-from app.extract.quotes import Verified, verify
+from app.extract.quotes import PERIOD_TOTAL, Verified, verify
 from app.extract.schema import RESPONSE_FORMAT, Candidate
 from app.platform.llm.client import LLMUnavailable
 from app.platform.llm.router import MIN_OUTPUT, Router
@@ -37,6 +37,7 @@ class Extraction:
     skipped: list[str] = field(default_factory=list)  # line ids that did not fit the budget (Not checked)
     fallback_path: list[str] = field(default_factory=list)
     rejections: list[str] = field(default_factory=list)  # reasons, for logs and eval only
+    period_totals: list[str] = field(default_factory=list)  # line ids with a quarter or year-to-date total
 
     @property
     def tokens(self) -> int:
@@ -103,6 +104,8 @@ class _Collector:
             if v is None:
                 self.ex.rejected += 1
                 self.ex.rejections.append(f"{c.line_id}:{c.key}:{why}")
+                if why == PERIOD_TOTAL and c.line_id in self.index and c.line_id not in self.ex.period_totals:
+                    self.ex.period_totals.append(c.line_id)
                 continue
             key = (v.line.id, v.key, round(v.token.value, 4))
             if key not in self.keys:

@@ -452,6 +452,23 @@ def test_bsa_air_only_cap_table_emits_round_size_and_dilution_note():
     assert any("Unconverted BSA AIR" in n and "500,000" in n for n in body["not_checked"])
 
 
+def test_round_terms_card_says_the_cap_table_must_include_the_round_being_raised():
+    files = [("cap_table", ("cap_table.csv", BSA_AIR_CAP)), upload_files()[1],
+             ("deck", ("deck.md", "# Deck\n\n## Slide 7 — The round\n- Raising €750k pre-seed\n"))]
+    body = c.post("/api/v1/runs", files=files).json()
+    card = next(x for x in body["conflicts"] if x["rule"] == "ROUND_TERMS")
+    assert "pro-forma" in card["detail"], "a cap table from before the round shows the previous round"
+
+
+def test_a_quarter_total_that_is_not_compared_is_listed_under_not_checked():
+    deck = "# Deck\n\n## Slide 3 — Traction (October 2026)\n- Q3 2026 Total GAAP Revenue (Jul–Sep): €615,000\n"
+    files = [f for f in upload_files() if f[0] not in ("deck", "updates")] + [("deck", ("deck.md", deck))]
+    body = c.post("/api/v1/runs", files=files).json()
+    notes = [n for n in body["not_checked"] if "615,000" in n]
+    assert len(notes) == 1 and "not compared" in notes[0] and "Slide 3" in notes[0]
+    assert not any(f["value"] == 615000 for f in body["facts"]), "a quarter's revenue is not one month's"
+
+
 def test_demo_cap_table_lists_unconverted_bsa_air_in_not_checked():
     live = c.post("/api/v1/runs", files=upload_files()).json()
     recorded = c.get("/api/v1/demo").json()["recorded_run"]
@@ -470,6 +487,28 @@ def test_pdf_kpi_labels_join_only_a_lone_label_above_a_lone_value():
     assert ":" not in below, "a caption under a number must not take the next card's number"
     tiles, _ = pdf_text(text_pdf([["MRR ARR Customers", "€42k €380k 98"]]))  # tiles side by side
     assert ":" not in tiles
+
+
+def test_pdf_glyph_codes_never_become_numbers():
+    from app.run.ingest import pdf_text
+    from app.testkit.pdf import text_pdf
+
+    # pdfminer prints a glyph it cannot map to Unicode, often a bullet, as "(cid:127)"
+    text, _ = pdf_text(text_pdf([["(cid:127) Founders hold 62.5%", "(cid:127) Cash: €2,150,000"]]))
+    assert "cid" not in text and "127" not in text
+    assert "Founders hold 62.5%" in text and "Cash: €2,150,000" in text
+
+
+def test_pdf_with_its_own_slide_headings_keeps_them_across_page_breaks():
+    from app.run.ingest import deck_lines, pdf_text
+    from app.testkit.pdf import text_pdf
+
+    # a Markdown deck exported to PDF: three slides on page 1, and slide 3 goes on over page 2
+    deck, _ = pdf_text(text_pdf([["## Slide 1 — Summary", "Verisense", "## Slide 2 — Market", "Cloud spend",
+                                  "## Slide 3 — The round"], ["Founders hold 62.5%"]]))
+    labels = {line.text: line.location for line in deck_lines(deck, "deck.pdf")}
+    assert labels["Founders hold 62.5%"] == "Slide 3"
+    assert labels["Cloud spend"] == "Slide 2"
 
 
 def test_upload_reports_all_file_and_row_column_errors_at_once():

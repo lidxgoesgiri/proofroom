@@ -309,6 +309,33 @@ def test_in_line_with_plan_is_an_actual_figure_and_a_keyword_never_takes_a_numbe
     assert facts == {("cash", "2026-09"): 1950000.0, ("net_burn", "2026-09"): 120000.0}
 
 
+def test_a_number_joined_to_a_word_by_a_hyphen_is_a_name_not_a_figure():
+    facts = _facts("## Slide 4 — Unit economics (Oct 2026)\n"
+                   "Annual contract value averaging €38,823 across mid-market and Tier-1 banking clients.")
+    assert ("paying_customers", "2026-10") not in facts
+
+
+def test_a_quarter_or_year_to_date_total_is_not_one_months_revenue_or_burn():
+    facts = _facts("## Slide 3 — Traction (October 2026)\n"
+                   "Q3 2026 Total GAAP Revenue (Jul–Sep): €615,000\n"
+                   "Revenue year to date: €1.9M\n"
+                   "Net burn juillet–septembre : 390 k€\n"
+                   "October GAAP Revenue: €215,000")
+    assert facts == {("revenue", "2026-10"): 215000.0}
+
+
+def test_a_month_that_dates_a_later_number_does_not_date_the_figure_before_it():
+    from app.extract.regex import line_month
+
+    text = "Enterprise paying customers: 68 logos (up from 31 in Jan 2026)"
+    assert line_month(text, text.index("68")) is None, "January dates the 31; the slide's month dates the 68"
+    facts = _facts(f"## Slide 3 — Traction (October 2026)\n{text}\nMRR of €36.3k in September 2026")
+    assert facts[("paying_customers", "2026-10")] == 68.0
+    assert facts[("mrr", "2026-09")] == 36300.0
+    dated = "Cash €2.15M as of 31 October 2026"
+    assert line_month(dated, dated.index("€")) == "2026-10", "the 31 is the date's day, not another figure"
+
+
 def test_duplicate_numeric_value_with_different_units_on_same_line_is_verified():
     line = deck_lines("## Slide 3 — Traction (October 2026)\n10 paying customers, 10% MoM growth")[0]
     growth = Candidate(key="growth_mom", value_text="10%", period=None, line_id=line.id, quote="10% MoM growth")

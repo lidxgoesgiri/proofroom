@@ -84,7 +84,7 @@ const SLOTS: SlotSpec[] = [
     extensions: [".csv"],
     required: true,
     multiple: false,
-    hint: "CSV: holder, holder_type, security, shares, invested_eur, as_of",
+    hint: "CSV: holder, holder_type, security, shares, invested_eur, as_of. Include the round you are raising (pro-forma)",
     templateName: "cap_table.csv",
   },
   {

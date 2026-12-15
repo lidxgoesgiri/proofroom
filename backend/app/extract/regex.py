@@ -32,12 +32,28 @@ def convert_period(fact: str, t: Token) -> float:
 
 
 def line_month(text: str, pos: int, months: list[tuple[int, str]] | None = None) -> str | None:
-    """Closest month written before pos, else the first one in the text."""
+    """Closest month written before pos, else the first one after it unless another number comes first: in
+    "68 logos (up from 31 in Jan 2026)" January dates the 31, and the slide's month dates the 68."""
     months = find_months(text) if months is None else months
     before = [m for p, m in months if p <= pos]
     if before:
         return before[-1]
-    return months[0][1] if months else None
+    after = [(p, m) for p, m in months if p > pos]
+    if not after:
+        return None
+    p, month = after[0]
+    others = [t for t in find_tokens(text) if pos < t.start and t.end <= p and not _day_of_month(text, t, p)]
+    return None if others else month
+
+
+def _day_of_month(text: str, t: Token, month_at: int) -> bool:
+    """"as of 31 October 2026": the 31 right before the month is the date's day, not another figure."""
+    return not text[t.end:month_at].strip() and float(t.value).is_integer() and 1 <= t.value <= 31
+
+
+def _named(text: str, start: int) -> bool:
+    """"Tier-1", "COVID-19": a number joined to a word by a hyphen is part of a name, not a figure."""
+    return start >= 2 and text[start - 1] in "-‐‑" and text[start - 2].isalpha()
 
 
 def candidates(lines: list[Line]) -> list[Candidate]:
@@ -66,7 +82,7 @@ def _table_row(line: Line) -> list[Candidate]:
 def _line(line: Line) -> list[Candidate]:
     text = line.text
     kws = keywords.spans(text)
-    toks = find_tokens(text)
+    toks = [t for t in find_tokens(text) if not _named(text, t.start)]
     months = find_months(text)
     starts = [t.start for t in toks]
     pairs = []

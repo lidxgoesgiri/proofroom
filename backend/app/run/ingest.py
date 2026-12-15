@@ -265,6 +265,7 @@ def unconverted_notes(text: str, file: str = "cap_table.csv") -> list[str]:
 _HTML_COMMENT = re.compile(r"<!--.*?(?:-->|$)", re.S)
 _HTML_TAG = re.compile(r"</?[A-Za-z][^>]*>")
 _SLIDE_RE = re.compile(r"^##\s+(Slide\s+(\d+).*)$", re.M | re.I)
+_CID_RE = re.compile(r"\(cid:\d+\)")
 _TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
 _AS_OF_RE = re.compile(r"(?:as of|as at|au|à fin|fin)\s+", re.I)
 
@@ -352,7 +353,8 @@ def pdf_text(data: bytes) -> tuple[str, list[int]]:
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             if len(pdf.pages) > MAX_SLIDES:
                 raise deck_error(f"More than {MAX_SLIDES} pages")
-            pages = [p.extract_text() or "" for p in pdf.pages]
+            # a glyph without a Unicode mapping comes out as "(cid:127)": a space, or its digits become a figure
+            pages = [_CID_RE.sub(" ", p.extract_text() or "") for p in pdf.pages]
     except ProblemError:
         raise
     except Exception as e:  # pdfminer raises many exception types for damaged or encrypted files
@@ -361,6 +363,8 @@ def pdf_text(data: bytes) -> tuple[str, list[int]]:
         raise schema_error("deck", [{"file": "deck", "row": None, "column": None,
                                      "problem": "This PDF has no text layer (scanned). Export it as Markdown."}])
     empty = [i for i, t in enumerate(pages, start=1) if not t.strip()]
+    if any(_SLIDE_RE.search(t) for t in pages):  # a Markdown deck exported to PDF: its own headings, across pages
+        return "\n".join(_kpi_labels(t) for t in pages), empty
     return "\n".join(f"## Slide {i}\n{_kpi_labels(t)}" for i, t in enumerate(pages, start=1)), empty
 
 

@@ -65,6 +65,9 @@ def run(docs: Documents, settings: Settings, router: Router | None = None,
     ex = extract.extract(deck, upd, router or Router(settings))
     stage = {"ingest": int((t_extract - started) * 1000), "extract": int((time.perf_counter() - t_extract) * 1000)}
     skipped = [f"Line {line_id} (over the per-call token budget)" for line_id in ex.skipped[:20]]
+    by_id = {x.id: x for x in deck + upd}
+    skipped += [f"{x.doc} {x.location} (totals over several months are not compared): {x.text[:120]}"
+                for x in (by_id[i] for i in ex.period_totals[:10])]
     if len(ex.skipped) > 20:
         skipped.append(f"{len(ex.skipped) - 20} more lines over the per-call token budget")
     usage = Usage(mode=ex.mode, model=ex.model, llm_calls=ex.llm_calls, tokens=ex.tokens,
