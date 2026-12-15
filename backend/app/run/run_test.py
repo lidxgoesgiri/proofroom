@@ -470,3 +470,17 @@ def test_pdf_kpi_labels_join_only_a_lone_label_above_a_lone_value():
     assert ":" not in below, "a caption under a number must not take the next card's number"
     tiles, _ = pdf_text(text_pdf([["MRR ARR Customers", "€42k €380k 98"]]))  # tiles side by side
     assert ":" not in tiles
+
+
+def test_upload_reports_all_file_and_row_column_errors_at_once():
+    files = upload_files()
+    files[0] = ("cap_table", ("cap_table.csv", "holder,shares\nAna,10\n"))  # four template columns missing
+    files[1] = ("financial_model", ("financial_model.csv", _model_csv("2026-13,abc,-5,x,1,1,1")))
+    r = c.post("/api/v1/runs", files=files)
+    assert r.status_code == 400, r.json()
+    assert_matches("/api/v1/runs", "post", r)
+    body = r.json()
+    found = {(e["file"], e["row"], e["column"]) for e in body["errors"]}
+    assert {("cap_table.csv", 1, c) for c in ("holder_type", "security", "invested_eur", "as_of")} <= found
+    assert {("financial_model.csv", 2, c) for c in ("month", "mrr_eur", "revenue_eur", "cash_eur")} <= found
+    assert body["detail"] == f"{len(body['errors'])} problem(s) across 2 files. Download the template and compare."

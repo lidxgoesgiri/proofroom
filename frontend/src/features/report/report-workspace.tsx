@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ClipboardCopy, Download, Printer } from "lucide-react";
 import { triggerDownload } from "@/lib/api/client";
 import {
@@ -24,8 +24,17 @@ import { StatusToast } from "@/components/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+/** A code fence longer than any backtick run in content, so a ``` typed in a founder note cannot close the block. */
+export function safeFence(content: string): string {
+  const longest = (content.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 0);
+  return "`".repeat(Math.max(3, longest + 1));
+}
+
 /** Everything the export holds in one Markdown file: no zip library needed. */
 function fullPack(report: ExportResult, runId: string): string {
+  const csv = report.fix_list_csv.trim();
+  const json = JSON.stringify(report.decision_log, null, 2);
+  const [csvFence, jsonFence] = [safeFence(csv), safeFence(json)];
   return [
     `# Proofroom data room pack (${runId})`,
     "",
@@ -35,27 +44,32 @@ function fullPack(report: ExportResult, runId: string): string {
     "",
     "# Fix list (CSV)",
     "",
-    "```csv",
-    report.fix_list_csv.trim(),
-    "```",
+    `${csvFence}csv`,
+    csv,
+    csvFence,
     "",
     "# Decision log (JSON)",
     "",
-    "```json",
-    JSON.stringify(report.decision_log, null, 2),
-    "```",
+    `${jsonFence}json`,
+    json,
+    jsonFence,
     "",
   ].join("\n");
 }
 
 export function ReportWorkspace() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const run = useSyncExternalStore(subscribeRunStore, loadRun, () => null);
   const report = useSyncExternalStore(subscribeRunStore, loadExportResult, () => null);
   const [toastDismissed, setToastDismissed] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const toastVisible =
-    Boolean(report) && searchParams.get("exported") === "1" && !toastDismissed;
+  // The toast belongs to this arrival from export only: the flag leaves the URL, so a reload does not repeat it.
+  const [justExported] = useState(() => searchParams.get("exported") === "1");
+  const toastVisible = Boolean(report) && justExported && !toastDismissed;
+  useEffect(() => {
+    if (searchParams.get("exported") === "1") router.replace("/report", { scroll: false });
+  }, [router, searchParams]);
 
   const fixesByDoc = useMemo(() => {
     const map = new Map<string, FixItem[]>();

@@ -71,7 +71,7 @@ export function formatValue(value: number | null | undefined, unit: string): str
     return "—";
   }
   if (unit.startsWith("EUR")) {
-    return fmt().eur.format(value);
+    return value < 0 ? `−${fmt().eur.format(-value)}` : fmt().eur.format(value); // −€45,600, like the server
   }
   if (unit === "%") {
     return `${fmt().pct.format(value)}%`;
@@ -83,6 +83,25 @@ export function formatValue(value: number | null | undefined, unit: string): str
     return `${fmt().int.format(value)} shares`;
   }
   return fmt().int.format(value);
+}
+
+const PERCENT_FACTS = new Set(["founder_ownership", "option_pool"]);
+const SHARE_FACTS = new Set(["fully_diluted_shares", "declared_total_shares"]);
+const WHOLE_FACTS = new Set(["headcount", "paying_customers"]);
+const NON_NEGATIVE_FACTS = new Set(["mrr", "arr", "revenue", "cash", "arpa", "round_size", "pre_money", "runway_months"]);
+
+/**
+ * Why a value the founder typed cannot be true for this fact, or null. Same rules and messages as the server's
+ * validate_value: net burn may be negative (cash-flow positive) and growth may fall or pass 100%.
+ */
+export function validateFounderValue(fact: string, value: number): string | null {
+  const whole = Number.isInteger(value);
+  if (PERCENT_FACTS.has(fact) && (value < 0 || value > 100)) return "Percentage must be between 0 and 100";
+  if (SHARE_FACTS.has(fact) && (!whole || value <= 0)) return "Must be a whole number greater than 0";
+  if (WHOLE_FACTS.has(fact) && (!whole || value < 0)) return "Must be a whole number (0 or more)";
+  if (NON_NEGATIVE_FACTS.has(fact) && value < 0) return "Use 0 or more";
+  if (fact === "growth_mom" && value < -100) return "Growth cannot be below -100%";
+  return null;
 }
 
 export function formatDelta(from: number, to: number, unit: string): string {

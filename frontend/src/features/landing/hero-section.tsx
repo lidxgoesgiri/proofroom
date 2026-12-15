@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, FileSpreadsheet, FileText, Lock, ShieldCheck } from "lucide-react";
 import gsap from "gsap";
 import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
+import { nextTabIndex } from "@/lib/tablist";
 import {
   ConflictInequalityMark,
   ExportGateLock,
@@ -185,6 +186,8 @@ export function HeroSection({
   const previewWrapRef = useRef<HTMLDivElement>(null);
 
   const [activeId, setActiveId] = useState<string>("C-06");
+  const previewId = useId();
+  const tabId = (id: string) => `${previewId}-tab-${id}`;
   const [selectedSides, setSelectedSides] = useState<Record<string, "left" | "right">>({});
   const [evidenced, setEvidenced] = useState<Record<string, boolean>>({});
 
@@ -450,18 +453,29 @@ export function HeroSection({
                   <div
                     role="tablist"
                     aria-label="Sample conflicts in product preview"
+                    aria-orientation="vertical"
                     className="mt-2 space-y-1"
                   >
-                    {LIVE_SCENARIOS.map((item) => {
+                    {LIVE_SCENARIOS.map((item, index) => {
                       const active = item.id === scenario.id;
                       const done = Boolean(selectedSides[item.id] && evidenced[item.id]);
                       return (
                         <button
                           key={item.id}
+                          id={tabId(item.id)}
                           type="button"
                           role="tab"
                           aria-selected={active}
+                          aria-controls={`${previewId}-panel`}
+                          tabIndex={active ? 0 : -1}
                           onClick={() => setActiveId(item.id)}
+                          onKeyDown={(e) => {
+                            const next = nextTabIndex(e.key, index, LIVE_SCENARIOS.length);
+                            if (next === null) return;
+                            e.preventDefault();
+                            setActiveId(LIVE_SCENARIOS[next].id);
+                            document.getElementById(tabId(LIVE_SCENARIOS[next].id))?.focus();
+                          }}
                           className={`pr-pressable flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-[12.5px] cursor-pointer transition-colors ${
                             active
                               ? "border border-rule-strong bg-paper text-ink"
@@ -488,7 +502,14 @@ export function HeroSection({
               </div>
 
               {/* Pane 2 (5 cols): Source Quote vs Computed Arithmetic Comparison */}
-              <div className="p-5 sm:p-6 space-y-5 lg:col-span-5" key={scenario.id}>
+              <div
+                id={`${previewId}-panel`}
+                role="tabpanel"
+                aria-labelledby={tabId(scenario.id)}
+                tabIndex={0}
+                className="p-5 sm:p-6 space-y-5 lg:col-span-5"
+                key={scenario.id}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
@@ -578,21 +599,38 @@ export function HeroSection({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[13px] font-semibold text-ink">Founder checkpoint</p>
-                    <span className="text-[11.5px] text-muted">No default selected</span>
+                    <span data-testid="hero-selection-state" className="text-[11.5px] text-muted">
+                      {isVerified ? "Decided" : chosenOption ? `Selected: ${chosenOption.value}` : "No default selected"}
+                    </span>
                   </div>
 
                   {/* Interactive value picker */}
-                  <div className="space-y-2">
-                    {(["left", "right"] as const).map((side) => {
+                  <div
+                    role="radiogroup"
+                    aria-label={`Verified value for ${scenario.fact}`}
+                    className="space-y-2"
+                  >
+                    {(["left", "right"] as const).map((side, index, sides) => {
                       const opt = scenario[side];
                       const active = chosenSide === side;
+                      const pick = (next: "left" | "right") =>
+                        setSelectedSides((prev) => ({ ...prev, [scenario.id]: next }));
                       return (
                         <button
                           key={side}
+                          id={`${previewId}-${scenario.id}-${side}`}
                           type="button"
-                          onClick={() =>
-                            setSelectedSides((prev) => ({ ...prev, [scenario.id]: side }))
-                          }
+                          role="radio"
+                          aria-checked={active}
+                          tabIndex={active || (!chosenSide && index === 0) ? 0 : -1}
+                          onClick={() => pick(side)}
+                          onKeyDown={(e) => {
+                            const next = nextTabIndex(e.key, index, sides.length);
+                            if (next === null || e.key === "Home" || e.key === "End") return;
+                            e.preventDefault();
+                            pick(sides[next]);
+                            document.getElementById(`${previewId}-${scenario.id}-${sides[next]}`)?.focus();
+                          }}
                           data-selected={active ? "true" : "false"}
                           className="pr-option-row flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left cursor-pointer"
                         >

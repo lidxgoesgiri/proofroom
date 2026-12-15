@@ -1,12 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
 import { UploadWorkbench } from "@/features/workspace/upload-workspace";
-import { triggerDownload } from "@/lib/api/client";
+import { getDemoDocuments, triggerDownload } from "@/lib/api/client";
 
 vi.mock("@/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/client")>()),
   triggerDownload: vi.fn(),
+  getDemoDocuments: vi.fn(),
 }));
 
 function setupMatchMedia() {
@@ -194,5 +196,35 @@ describe("UploadWorkbench key safety", () => {
     expect(screen.getByText(/looks like a Groq key/i)).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+
+  it("downloads all three sample investor updates, so the 22-conflict demo can be rebuilt from this page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getDemoDocuments).mockResolvedValueOnce({
+      cap_table: "",
+      financial_model: "",
+      deck: "",
+      deck_name: "deck.md",
+      updates: { "2026-11.md": "nov", "2026-09.md": "sep", "2026-10.md": "oct" },
+    });
+    vi.mocked(triggerDownload).mockClear();
+    render(
+      <MotionPreferencesProvider>
+        <UploadWorkbench onRunComplete={() => {}} onTryDemo={() => {}} demoLoading={false} />
+      </MotionPreferencesProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Download sample updates" }));
+    expect(vi.mocked(triggerDownload).mock.calls.map(([content, name]) => [name, content])).toEqual([
+      ["2026-09.md", "sep"],
+      ["2026-10.md", "oct"],
+      ["2026-11.md", "nov"],
+    ]);
+    expect(
+      // the browser may hold the 2nd and 3rd file behind a "multiple downloads" prompt: claim only what was started
+      await screen.findByText(
+        "Started 3 sample downloads (2026-09.md, 2026-10.md, 2026-11.md). If your browser asks, allow multiple downloads.",
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -54,10 +54,21 @@ class AffectedFact(BaseModel):
     formula: str
 
 
+class ClashItem(BaseModel):
+    """A document figure that this decision and another decision set to different values."""
+
+    conflict_ids: list[str]  # this decision first
+    doc: str
+    location: str
+    fact: str
+    message: str
+
+
 class PreviewResult(BaseModel):
     resolved_value: float | None
     affected_facts: list[AffectedFact]
     documents_to_fix: list[FixItem]
+    clashes: list[ClashItem] = Field(default_factory=list)  # export refuses these with 422; preview warns first
 
 
 class SheetRow(BaseModel):

@@ -20,19 +20,25 @@ export function HonestWaitingPanel({ fileNames }: { fileNames: string[] }) {
 
   const isLong = elapsedSec >= 60;
   const count = fileNames.length;
+  const files = `${count} ${count === 1 ? "file" : "files"}`;
+  // Screen readers hear milestones (0 s, 30 s, 60 s), not every tick of the visible timer.
+  const announcement = isLong
+    ? "Still reading. Large files can take longer."
+    : elapsedSec >= 30
+      ? `Still reading ${files}, 30 seconds so far.`
+      : `Reading ${files}.`;
 
   return (
-    <section
-      aria-live="polite"
-      aria-busy="true"
-      className="workpaper-sheet p-6 sm:p-8"
-    >
+    <section className="workpaper-sheet p-6 sm:p-8">
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       <div className="space-y-2">
         <p className="font-mono text-[12px] text-muted">Processing data room</p>
         <h2 className="font-editorial text-[34px] text-ink tabular-nums sm:text-[40px]">
           {isLong
             ? "Still reading. Large files can take longer."
-            : `Reading ${count} ${count === 1 ? "file" : "files"}, ${formatElapsed(elapsedSec)}`}
+            : `Reading ${files}, ${formatElapsed(elapsedSec)}`}
         </h2>
         <p className="prose-measure text-[15px] text-graphite">
           Waiting for a single response from the server. Deck and update quotes are checked

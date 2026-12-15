@@ -132,10 +132,20 @@ export interface PreviewRequest {
   decision: Decision;
 }
 
+/** A document figure that this decision and an earlier one set to different values (export answers 422). */
+export interface ClashItem {
+  conflict_ids: string[]; // this decision first
+  doc: string;
+  location: string;
+  fact: string;
+  message: string;
+}
+
 export interface PreviewResult {
   resolved_value: number | null;
   affected_facts: AffectedFact[];
   documents_to_fix: FixItem[];
+  clashes?: ClashItem[];
 }
 
 export interface SheetRow {
