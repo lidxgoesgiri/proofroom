@@ -315,6 +315,15 @@ def test_a_number_joined_to_a_word_by_a_hyphen_is_a_name_not_a_figure():
     assert ("paying_customers", "2026-10") not in facts
 
 
+def test_a_quarter_or_year_to_date_total_is_not_one_months_revenue_or_burn():
+    facts = _facts("## Slide 3 — Traction (October 2026)\n"
+                   "Q3 2026 Total GAAP Revenue (Jul–Sep): €615,000\n"
+                   "Revenue year to date: €1.9M\n"
+                   "Net burn juillet–septembre : 390 k€\n"
+                   "October GAAP Revenue: €215,000")
+    assert facts == {("revenue", "2026-10"): 215000.0}
+
+
 def test_duplicate_numeric_value_with_different_units_on_same_line_is_verified():
     line = deck_lines("## Slide 3 — Traction (October 2026)\n10 paying customers, 10% MoM growth")[0]
     growth = Candidate(key="growth_mom", value_text="10%", period=None, line_id=line.id, quote="10% MoM growth")
