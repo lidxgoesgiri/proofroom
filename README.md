@@ -48,12 +48,12 @@ also bring their own Groq or OpenRouter key for one run; it is never stored or l
 | --- | --- |
 | [AI Disclosure Statement](docs/submission/ai-disclosure.md) | Every runtime model, provider and plan, calls and tokens per run, and the tools used to build Proofroom |
 | [Time-Saved Report](docs/submission/time-saved-report.md) | Manual review vs Proofroom on two equivalent synthetic data rooms, with the stopwatch pilot protocol |
-| [Human Judgment](docs/submission/human-judgment.md) | What the code does, what the founder decides, and the nine checkpoint rules the backend enforces |
+| [Human Judgment](docs/submission/human-judgment.md) | What the code does, what the founder decides, and the nine checkpoint rules, with the export gate enforced on the server |
 | [Responsible AI](docs/submission/responsible-ai.md) | Data used, privacy, reliability safeguards including prompt-injection defence, known limits, failure cases and bias |
 | [Evaluation](docs/eval.md) | Reproducible benchmark on rooms A–F, including the held-out narrative room F |
 | [Lighthouse audit](docs/lighthouse.md) | Lighthouse scores, live response times and the content security policy on Vercel |
 
-## Declared open-source libraries and components
+## Declared third-party libraries and components
 
 The challenge allows pre-existing libraries, templates and open-source components when they are declared. Proofroom
 uses these, as listed in [`backend/pyproject.toml`](backend/pyproject.toml),
@@ -63,9 +63,10 @@ uses these, as listed in [`backend/pyproject.toml`](backend/pyproject.toml),
 | --- | --- |
 | Backend runtime | FastAPI, Pydantic, python-multipart, httpx, pdfplumber |
 | Backend tests, security and local server | pytest, Hypothesis, Ruff, Bandit, pip-audit, jsonschema, PyYAML, Uvicorn |
-| Frontend runtime | Next.js 16, React 19, GSAP (`gsap`, `@gsap/react`), Lenis, Lucide React, `react-rough-notation`, `clsx`, `tailwind-merge`, `class-variance-authority` |
-| Frontend build, tests and lint | Tailwind CSS v4 (`@tailwindcss/postcss`), TypeScript, ESLint (`eslint-config-next`), Vitest (`@vitejs/plugin-react`, jsdom), Testing Library (`@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`), Playwright |
+| Frontend runtime | Next.js 16, React 19 (`react`, `react-dom`), GSAP (`gsap`, `@gsap/react`), Lenis, Lucide React, `react-rough-notation`, `clsx`, `tailwind-merge`, `class-variance-authority` |
+| Frontend build, tests and lint | Tailwind CSS v4 (`@tailwindcss/postcss`), TypeScript with `@types/node`, `@types/react` and `@types/react-dom`, ESLint (`eslint-config-next`), Vitest (`@vitejs/plugin-react`, jsdom), Testing Library (`@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`), Playwright |
 | API contract tooling | Redocly CLI, Stoplight Spectral with `@stoplight/spectral-owasp-ruleset`, `openapi-to-postmanv2` |
+| Packaging and CI | uv (Python dependencies and lockfile), GitHub Actions `actions/checkout`, `actions/setup-node` and `astral-sh/setup-uv` |
 | Fonts | Instrument Serif, Plus Jakarta Sans and JetBrains Mono (Google Fonts, loaded with `next/font`) |
 | Scaffolding | Next.js project defaults (`create-next-app`) and the shadcn/ui setup (`components.json`, the `cn` class helper); the UI components themselves were written for Proofroom |
 

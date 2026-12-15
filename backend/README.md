@@ -44,7 +44,7 @@ in memory). Full schemas: [`../api/openapi.yaml`](../api/openapi.yaml).
 | `/problems/invalid-value` | 400 | Preview of an entered value that cannot be true (negative revenue or cash, ownership above 100%, fractional headcount); at export the same check lands in `invalid_decisions` |
 | `/problems/duplicate-decision` | 400 | More than one decision for the same `conflict_id` (`duplicates[]`) |
 | `/problems/unknown-conflict` | 400 | A decision refers to a `conflict_id` that is not in the signed run (`unknown[]`) |
-| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision or evidence, a decision is incomplete (a deferral without a reason, an impossible value), or two decisions give one document figure different values (beyond its rule tolerance, same month); listed in `undecided_critical`, `missing_evidence` and `invalid_decisions` |
+| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision, a decision other than a deferral lacks evidence, a decision is incomplete (a deferred critical conflict, a deferral without a reason, fewer than two definitions, a value that is not on the card or cannot be true), or two decisions give one document figure different values (beyond its rule tolerance, same month); listed in `undecided_critical`, `missing_evidence` and `invalid_decisions` |
 | `/problems/rate-limited` | 429 | More than 6 runs in 10 minutes |
 | `/problems/internal` | 500 | Unexpected error; includes `request_id` |
 

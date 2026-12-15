@@ -24,8 +24,8 @@ which value is right: the answer lives in the founder's books and legal document
    Consistent decisions (cash €400k and burn €40k) never block each other. Contradictory ones are caught early: when
    two decisions for the same month set one document figure to values beyond its tolerance, `POST /runs/preview`
    returns them in `clashes[]`, the card shows a *Decision conflict* warning and the queue marks every card involved
-   *Clash* before export. `POST /exports` still runs the same check on the server and answers HTTP 422 with every unresolved
-   clash in `invalid_decisions`, next to `undecided_critical` and `missing_evidence`.
+   *Clash* before export. Once every critical conflict is decided with evidence, `POST /exports` runs the same check
+   on the server and answers HTTP 422 listing each clashing decision in `invalid_decisions`.
 5. **Faster, not pre-filled.** Evidence the founder already typed in this run appears as one-click chips; nothing is
    filled in until they click. Decimal commas ("8,5") and thousands spaces ("42 000") are read as written. Alt+←/→
    moves between cards and Ctrl+Enter decides the open one.
