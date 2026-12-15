@@ -15,12 +15,17 @@ which value is right: the answer lives in the founder's books and legal document
 
 1. **No default.** Conflicting values are listed side by side, sorted by document, never by likelihood.
 2. **Three decision types.** Choose a found value, enter another value, or mark a *definition difference* and write
-   what each number measures (for example gross vs net MRR). Definitions go into the fact sheet glossary.
+   what at least two of the numbers measure (for example gross vs net MRR). Definitions go into the fact sheet
+   glossary.
 3. **Evidence required.** Name the proving document (for example "Stripe export, Oct 2026") and its kind (bank,
    accounting, legal, contract, other). Evidence is listed under "Attach to the data room".
 4. **Impact preview.** Before confirming, code recomputes ARR, runway, growth, ARPA or ownership with the chosen
    value, using the founder's other decisions as inputs exactly as the export does, and lists the documents to fix.
-   Consistent decisions (cash €400k and burn €40k) never block each other; contradictory ones are named at export.
+   Consistent decisions (cash €400k and burn €40k) never block each other. Contradictory ones are caught early: when
+   two decisions for the same month set one document figure to values beyond its tolerance, `POST /runs/preview`
+   returns them in `clashes[]`, the card shows a *Decision conflict* warning and the queue marks every card involved
+   *Clash* before export. Once every critical conflict is decided with evidence, `POST /exports` runs the same check
+   on the server and answers HTTP 422 listing each clashing decision in `invalid_decisions`.
 5. **Faster, not pre-filled.** Evidence the founder already typed in this run appears as one-click chips; nothing is
    filled in until they click. Decimal commas ("8,5") and thousands spaces ("42 000") are read as written. Alt+←/→
    moves between cards and Ctrl+Enter decides the open one.
