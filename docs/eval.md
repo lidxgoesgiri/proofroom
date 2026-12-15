@@ -1,8 +1,9 @@
 # Evaluation
 
 Run with `backend/cmd/eval.py`, extractor 2.3.0 (2,500 input and 2,000 output tokens per call, 7,500 per run): regex
-and recorded replies on 14 Dec 2026, the live free model on 15 Dec. Earlier results stay below for comparison. Numbers
-are reported as measured, including the misses.
+and recorded replies on 14 Dec 2026, the live free model on 15 Dec. Room H, written outside the team, was added on
+16 Dec with extractor 2.3.1, which gives the same results as 2.3.0 on rooms A–G in regex and replay modes. Earlier
+results stay below for comparison. Numbers are reported as measured, including the misses.
 
 ## Data rooms
 
@@ -15,6 +16,8 @@ are reported as measured, including the misses.
 | E. Injection | Room A plus five prompt-injection lines and one hidden HTML comment | No |
 | F. Narrative | Vermeil SAS (fictional, software for wine estates), 16 planted conflicts across all 9 rules, written as founders write: keywords more than 40 characters from their number or only in the slide title, paraphrases ("recurring monthly billing", "comptes actifs"), actual figures on lines that also state a plan, English and French mixed, a cap table with BSA AIR money and no preferred shares. The answer key comes from an ideal reading run through the same verifier and rules | Held out up to 2.2.0. Its 2.2.0 misses chose the two changes in 2.3.0 |
 | G. Narrative | Amarre SAS (fictional, software for marinas), 15 planted conflicts across all 9 rules, written in F's style for another company after 2.2.0 was frozen: keywords up to 128 characters from their number or only in the slide title, an ARR annualised from a summer month, actual figures next to plans and targets, a seed round in preferred shares on top of a 2024 pre-seed round. The answer key is an ideal reading (27 candidate facts, all verified) run through the same verifier and rules; a test re-checks it | Held out for 2.2.0, measured before any change. Not held out for 2.3.0 |
+
+| H. Outside tester | Verisense Cloud AG (fictional, FinOps software for banks), written by a tester outside the team with their own 12-item answer key; the deck is a two-page PDF of a Markdown deck; 18 conflicts under Proofroom's rules ([README](../backend/evals/datarooms/H/README.md)) | Measured first with 2.3.0 (production, 15 Dec); 2.3.1 fixed what that run showed, so H is held out for 2.3.0 only |
 
 A conflict counts as found when rule, fact key and month match the answer key.
 
@@ -90,6 +93,37 @@ check that the quota had reset, and 12 for the six other rooms).
   the sentence rule's guard was added while building, after G's 2.2.0 results were known, and changes no result on
   A–G. G's gain is the least biased estimate available here, but for 2.3.0 and later F and G measure regressions,
   like A–D. Measuring the next extractor change fairly needs a new held-out room.
+
+## Room H: written outside the team (15–16 Dec)
+
+A tester outside the team wrote room H and its answer key without seeing the prompt, the keywords or rooms A–G.
+Room H was measured first with extractor 2.3.0, as one live run on production. Extractor 2.3.1 fixed what that run
+showed.
+
+| Mode | Extractor | Found (of 18) | Unexpected | What happened |
+| --- | --- | --- | --- | --- |
+| Live free model, production, 15 Dec (first contact) | 2.3.0 | 18 | 2 | 68 customers dated January ("up from 31 in Jan 2026"), and the Q3 totals read as monthly revenue. The October customers card also held "1" from "Tier-1 banking clients" instead of the 68, and slide 7's figures were labelled Slide 2 |
+| Regex | 2.3.0 | 18 | 5 | As above, plus the PDF bullet glyph `(cid:127)` read as 127, which raised a fully-diluted-shares card |
+| Live free model, 16 Dec, recorded | 2.3.1 | 18 | 0 | 2 calls, 6,213 tokens, 32 s, 5 of 56 candidates rejected |
+| Recorded replies (CI replay) | 2.3.1 | 18 | 0 | |
+| Regex | 2.3.1 | 18 | 1 | "(4 net new closed in September)" read as 4 paying customers |
+
+Against the tester's own key of 12 contradictions, Proofroom found 7 with 2.3.0 and 8 with 2.3.1:
+
+| Tester's contradiction | 2.3.0 | 2.3.1 |
+| --- | --- | --- |
+| MRR and ARR for October stated with November's figures | Found | Found |
+| Q3 revenue totals: €615,000, €576,500 and €571,000 in the model | Shown as if September revenue | Listed under *Not checked*, not compared |
+| September revenue, €208,500 vs €203,000 | Found | Found |
+| 68 customers in October vs 62 | Dated January | Found |
+| ARPA €3,235 vs €3,355 | Not flagged: 3.6%, inside the 10% tolerance | Same |
+| Headcount 34 vs 31 | Found | Found |
+| Cash, net burn and runway | Found | Found |
+| Gross margin 84% vs 79% | Not read | Same |
+| Cap table total row, founder share and option pool | Found | Found |
+| "Zero outstanding SAFEs" next to a SAFE row | SAFE row listed under *Not checked*, sentence not compared | Same |
+
+The four contradictions not found are outside the facts and rules Proofroom checks.
 
 ## Earlier results
 
