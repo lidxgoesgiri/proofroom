@@ -34,21 +34,22 @@ def test_eval_can_fail_when_a_rule_is_switched_off():
     assert r["tuned"]["worst"]["recall_per_rule"]["ARR_VS_MRR"] == 0
 
 
-@pytest.mark.parametrize("room", ev.NARRATIVE)
-def test_held_out_narrative_rooms_are_reported_but_never_gate_the_build(room):
+@pytest.mark.parametrize("room", ev.NARRATIVE + ev.OUTSIDE)
+def test_narrative_and_outside_rooms_are_reported_but_never_gate_the_build(room):
     r = ev.evaluate(rooms=["A", "B", "C", room])
-    f = r[f"held_out_{room}"]
+    f = r[f"held_out_{room}" if room in ev.NARRATIVE else f"outside_{room}"]
     assert {"worst_recall", "mean_recall", "worst_critical_recall", "worst_precision"} <= set(f)
     assert 0 <= f["worst_recall"] <= 1 and r["per_run"][0]["rooms"][room]["expected"]
     assert r["passed"] == ev.evaluate(rooms=["A", "B", "C"])["passed"]
 
 
-def test_room_g_answer_key_is_its_ideal_reading_through_the_verifier_and_rules():
-    docs = load_dir(ev.ROOMS["G"])
-    reading = json.loads((ev.ROOMS["G"] / "ideal_reading.json").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("room", ["G", "H"])
+def test_answer_key_is_the_rooms_ideal_reading_through_the_verifier_and_rules(room):
+    docs = load_dir(ev.ROOMS[room])
+    reading = json.loads((ev.ROOMS[room] / "ideal_reading.json").read_text(encoding="utf-8"))
     deck, updates, _ = lines(docs)
     ex = Extraction(facts=[])
     _Collector(deck + updates, ex).take([Candidate(**c) for c in reading["deck"] + reading["updates"]], "ideal")
     assert ex.rejected == 0, ex.rejections
     csv = ingest.parse_financial_model(docs.financial_model) + ingest.parse_cap_table(docs.cap_table)
-    assert {(c.rule, c.fact, c.as_of) for c in reconcile(csv + ex.facts)} == ev.expected("G")
+    assert {(c.rule, c.fact, c.as_of) for c in reconcile(csv + ex.facts)} == ev.expected(room)

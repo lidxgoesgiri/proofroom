@@ -119,4 +119,5 @@ uv run python cmd/eval.py --disable ARR_VS_MRR          # control: must FAIL
 
 Rooms A (demo), B (clean), C (French formats), D (regression: Quaiflow SAS, French and English, tuned since
 2.1.0), E (A plus prompt-injection lines), F and G (narrative prose: Vermeil SAS and Amarre SAS; reported, never
-gated; regressions rather than held out from extractor 2.3.0). Results: [`../docs/eval.md`](../docs/eval.md).
+gated; regressions rather than held out from extractor 2.3.0) and H (Verisense Cloud AG, written by an outside tester
+with a PDF deck; reported, never gated; held out for 2.3.0 only). Results: [`../docs/eval.md`](../docs/eval.md).

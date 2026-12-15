@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 VERSION = "0.2.0"
 RULES_VERSION = "1.0.0"  # semver; bump when a rule or tolerance changes (old runs then get 409)
-EXTRACTOR_VERSION = "2.3.0"
+EXTRACTOR_VERSION = "2.3.1"  # 2.3.1: PDF slide headings and glyph codes, period totals, comparison months
 RUN_TTL_HOURS = 24
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # stays under Vercel's 4.5 MB body limit
 RUN_DEADLINE_S = 45.0  # model calls of one run stop here, so a hanging provider cannot outlast the function

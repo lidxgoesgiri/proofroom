@@ -1,0 +1,40 @@
+{
+  "dataroom": "H (written outside the team, Verisense Cloud AG, Zurich, multi-cloud FinOps and AI compliance software; model 2025-06..2026-11, deck as a two-page PDF with eight '## Slide N' headings and figures as of 2026-10, updates 2026-09..2026-11, cap table as of 2026-11-30 after a seed round in preferred shares, with a bridge SAFE)",
+  "conflicts": [
+    {"rule": "SAME_FACT_DIFF", "fact": "cash", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "founder_ownership", "as_of": null},
+    {"rule": "SAME_FACT_DIFF", "fact": "mrr", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "net_burn", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "revenue", "as_of": "2026-09"},
+    {"rule": "ARR_VS_MRR", "fact": "arr", "as_of": "2026-10"},
+    {"rule": "RUNWAY", "fact": "runway_months", "as_of": "2026-10"},
+    {"rule": "OWNERSHIP_SUM", "fact": "fully_diluted_shares", "as_of": "2026-11"},
+    {"rule": "OPTION_POOL", "fact": "option_pool", "as_of": null},
+    {"rule": "ROUND_TERMS", "fact": "pre_money", "as_of": null},
+    {"rule": "ROUND_TERMS", "fact": "round_size", "as_of": null},
+    {"rule": "SAME_FACT_DIFF", "fact": "headcount", "as_of": "2026-10"},
+    {"rule": "SAME_FACT_DIFF", "fact": "paying_customers", "as_of": "2026-10"},
+    {"rule": "STALE_FACT", "fact": "cash", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "headcount", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "net_burn", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "paying_customers", "as_of": "2026-11"},
+    {"rule": "STALE_FACT", "fact": "runway_months", "as_of": "2026-11"}
+  ],
+  "controls": [
+    "mrr 2026-01/06/09: deck slide 8 €118k, €162k, €196k = model; arr on the same lines = 12 x those",
+    "paying_customers 2026-01: deck slide 3 'up from 31 in Jan 2026' = model 31 (the 68 on that line is October's)",
+    "growth_mom 2026-09/10/11: updates +6.5%, +6.1%, +5.8% = model MRR ratios",
+    "revenue 2026-10/11, cash, net_burn, runway, headcount and paying_customers in the updates = model",
+    "round_size: deck slide 7 'Prior Seed Round: €3.2M' = cap table preferred rows 1,600,000 + 800,000 shares for €2.0M + €1.2M"
+  ],
+  "traps": [
+    "the deck is a PDF of a Markdown deck: eight '## Slide N' headings on two pages, slide 7 runs over the page break",
+    "pdfminer prints the bullet glyph as '(cid:127)': its digits are not a figure",
+    "deck slide 3 and update 2026-09 state Q3 revenue totals (€615,000 and €576,500): a quarter is not one month's revenue",
+    "deck slide 3: 'up from 31 in Jan 2026' dates the 31, not the 68 before it",
+    "deck slide 4: 'Tier-1 banking clients' is not a customer count; ACV and CAC payback are not facts",
+    "deck slide 7: the €6.5M Series A at €26.0M pre-money is the round being raised; the cap table is from before it",
+    "deck slide 3 gross margin 84% vs update 2026-10 79%, and deck slide 7 'zero outstanding convertible debt or SAFEs' vs the SAFE row: not facts Proofroom reads",
+    "deck slide 4 ARPA €3,235 vs MRR / customers €3,355: 3.6%, inside the 10% tolerance"
+  ]
+}

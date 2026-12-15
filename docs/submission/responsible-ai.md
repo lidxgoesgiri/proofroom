@@ -52,8 +52,14 @@
 - Projections are filtered by words such as "target", "plan", "aim". A projection phrased without them could be
   read as an actual figure.
 - Runs are capped at 2,000 regex candidates, 40 slides, 12 updates, 120 model rows and 500 cap-table rows.
-- The evaluation data rooms were written by the team that wrote the extractor. Scores measure regressions, not
-  real-world accuracy.
+- Rooms A–G were written by the team that wrote the extractor, so their scores measure regressions, not real-world
+  accuracy. Room H is the only one written by an outside tester, who also wrote its answer key. Proofroom found 7 of
+  its 12 contradictions on first contact and 8 with extractor 2.3.1 ([eval](../eval.md)).
+- Out of scope, as room H showed: totals over several months (listed under *Not checked*), metrics outside the nine
+  facts (gross margin, NDR, ACV, CAC payback), a stated ARPA within 10% of MRR ÷ customers, and claims written as
+  sentences, such as "no outstanding SAFEs" next to a SAFE in the cap table.
+- The round checks compare the deck with the cap table's latest round, so a cap table from before the round being
+  raised shows the previous round. Cards say so; a pro-forma cap table avoids it.
 
 ## Bias
 
