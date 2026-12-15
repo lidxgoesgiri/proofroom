@@ -472,6 +472,28 @@ def test_pdf_kpi_labels_join_only_a_lone_label_above_a_lone_value():
     assert ":" not in tiles
 
 
+def test_pdf_glyph_codes_never_become_numbers():
+    from app.run.ingest import pdf_text
+    from app.testkit.pdf import text_pdf
+
+    # pdfminer prints a glyph it cannot map to Unicode, often a bullet, as "(cid:127)"
+    text, _ = pdf_text(text_pdf([["(cid:127) Founders hold 62.5%", "(cid:127) Cash: €2,150,000"]]))
+    assert "cid" not in text and "127" not in text
+    assert "Founders hold 62.5%" in text and "Cash: €2,150,000" in text
+
+
+def test_pdf_with_its_own_slide_headings_keeps_them_across_page_breaks():
+    from app.run.ingest import deck_lines, pdf_text
+    from app.testkit.pdf import text_pdf
+
+    # a Markdown deck exported to PDF: three slides on page 1, and slide 3 goes on over page 2
+    deck, _ = pdf_text(text_pdf([["## Slide 1 — Summary", "Verisense", "## Slide 2 — Market", "Cloud spend",
+                                  "## Slide 3 — The round"], ["Founders hold 62.5%"]]))
+    labels = {line.text: line.location for line in deck_lines(deck, "deck.pdf")}
+    assert labels["Founders hold 62.5%"] == "Slide 3"
+    assert labels["Cloud spend"] == "Slide 2"
+
+
 def test_upload_reports_all_file_and_row_column_errors_at_once():
     files = upload_files()
     files[0] = ("cap_table", ("cap_table.csv", "holder,shares\nAna,10\n"))  # four template columns missing
