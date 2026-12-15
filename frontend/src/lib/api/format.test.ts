@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatValue, runNotice } from "@/lib/api/format";
+import { formatValue, runNotice, validateFounderValue } from "@/lib/api/format";
 import type { Usage } from "@/lib/api/types";
 
 const base: Usage = {
@@ -43,8 +43,38 @@ describe("formatValue", () => {
     expect(formatValue(12, "%")).toBe("12.0%");
   });
 
+  it("puts the minus sign before the euro sign", () => {
+    expect(formatValue(-45600, "EUR/month")).toBe("−€45,600");
+    expect(formatValue(45600, "EUR")).toBe("€45,600");
+  });
+
   it("says when the model's output limit left lines to the rule-based reader", () => {
     const notice = runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "regex:unread-lines"] });
     expect(notice).toMatch(/output limit/);
+  });
+});
+
+describe("validateFounderValue", () => {
+  it("rejects values no company can have, with the same messages as the server", () => {
+    expect(validateFounderValue("founder_ownership", -5)).toBe("Percentage must be between 0 and 100");
+    expect(validateFounderValue("option_pool", 105)).toBe("Percentage must be between 0 and 100");
+    expect(validateFounderValue("fully_diluted_shares", 0)).toBe("Must be a whole number greater than 0");
+    expect(validateFounderValue("fully_diluted_shares", 12000000.5)).toBe("Must be a whole number greater than 0");
+    expect(validateFounderValue("headcount", 2.5)).toBe("Must be a whole number (0 or more)");
+    expect(validateFounderValue("paying_customers", -1)).toBe("Must be a whole number (0 or more)");
+    for (const fact of ["mrr", "arr", "revenue", "cash", "arpa", "round_size", "pre_money", "runway_months"]) {
+      expect(validateFounderValue(fact, -45600)).toBe("Use 0 or more");
+    }
+    expect(validateFounderValue("growth_mom", -100.5)).toBe("Growth cannot be below -100%");
+  });
+
+  it("accepts a negative net burn, a falling or fast-growing month, and zero", () => {
+    expect(validateFounderValue("net_burn", -10000)).toBeNull();
+    expect(validateFounderValue("growth_mom", -12)).toBeNull();
+    expect(validateFounderValue("growth_mom", 140)).toBeNull();
+    expect(validateFounderValue("founder_ownership", 66.67)).toBeNull();
+    const zeroAllowed = ["mrr", "arr", "revenue", "cash", "net_burn", "arpa", "paying_customers", "headcount",
+      "option_pool", "growth_mom", "runway_months", "round_size", "pre_money"];
+    for (const fact of zeroAllowed) expect(validateFounderValue(fact, 0)).toBeNull();
   });
 });

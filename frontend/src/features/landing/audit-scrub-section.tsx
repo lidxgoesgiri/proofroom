@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useLandingScroll } from "@/lib/motion/lenis";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
+import { nextTabIndex } from "@/lib/tablist";
 import {
   ConflictInequalityMark,
   ExportGateLock,
@@ -157,6 +158,15 @@ const SCRUB_HEADING_SEGMENTS: KineticSegment[] = [
   },
 ];
 
+/** The variance readout: no figure is claimed before the check has run. */
+export function varianceReadout(
+  fraction: number,
+  c: { varianceTarget: number; varianceSuffix: string; toleranceLabel: string },
+): string {
+  if (fraction === 0) return `Awaiting check (${c.toleranceLabel})`;
+  return `${(c.varianceTarget * fraction).toFixed(1)}${c.varianceSuffix} variance (${c.toleranceLabel})`;
+}
+
 /**
  * Interactive pinned scroll-scrubbed walkthrough on desktop (`>= 1024px`).
  * Combines GSAP ScrollTrigger scrub physics, word-by-word progressive quote illumination,
@@ -182,6 +192,8 @@ export function AuditScrubSection() {
   const [isPinnedDesktop, setIsPinnedDesktop] = useState(false);
 
   const activeCase = SCRUB_CASES.find((c) => c.id === caseId) ?? SCRUB_CASES[0];
+  const tabsId = useId();
+  const tabId = (id: string) => `${tabsId}-tab-${id}`;
 
   useEffect(() => {
     if (reducedMotion || typeof window === "undefined") {
@@ -295,7 +307,6 @@ export function AuditScrubSection() {
   const varianceFraction = finalReadouts
     ? 1
     : Math.min(1, Math.max(0, (progress - 0.2) / 0.22));
-  const liveVariance = (activeCase.varianceTarget * varianceFraction).toFixed(1);
 
   // immediate for the slider: a held arrow key must not queue behind a 0.9 s glide.
   const jumpToProgress = (targetProgress: number, immediate = false) => {
@@ -416,15 +427,25 @@ export function AuditScrubSection() {
               <div className="border-b border-rule bg-sheet-raised px-5 py-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5" role="tablist" aria-label="Audit trace cases">
-                    {SCRUB_CASES.map((item) => {
+                    {SCRUB_CASES.map((item, index) => {
                       const selected = item.id === activeCase.id;
                       return (
                         <button
                           key={item.id}
+                          id={tabId(item.id)}
                           type="button"
                           role="tab"
                           aria-selected={selected}
+                          aria-controls={`${tabsId}-panel`}
+                          tabIndex={selected ? 0 : -1}
                           onClick={() => setCaseId(item.id)}
+                          onKeyDown={(e) => {
+                            const next = nextTabIndex(e.key, index, SCRUB_CASES.length);
+                            if (next === null) return;
+                            e.preventDefault();
+                            setCaseId(SCRUB_CASES[next].id);
+                            document.getElementById(tabId(SCRUB_CASES[next].id))?.focus();
+                          }}
                           className={`pr-pressable rounded-full border px-3 py-1 text-[12px] font-medium cursor-pointer transition-colors ${
                             selected
                               ? "border-ink bg-ink text-sheet"
@@ -472,7 +493,13 @@ export function AuditScrubSection() {
               </div>
 
               {/* Three Synchronized Audit Layers (stable DOM refs for ScrollTrigger across scenario switches) */}
-              <div className="space-y-3.5 bg-paper p-5 sm:p-6">
+              <div
+                id={`${tabsId}-panel`}
+                role="tabpanel"
+                aria-labelledby={tabId(activeCase.id)}
+                tabIndex={0}
+                className="space-y-3.5 bg-paper p-5 sm:p-6"
+              >
                 {/* Layer 1: Word-by-Word Scrubbed Verbatim Quote + Sequential Rough Notation Highlights */}
                 <div className="rounded-[12px] border border-rule bg-sheet p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
@@ -483,7 +510,7 @@ export function AuditScrubSection() {
                     <span className="inline-flex items-center gap-1 font-mono text-[11.5px] tabular-nums text-tick">
                       <QuoteVerifiedMark className="text-tick" />
                       <span>
-                        {quotesCheckedLive} / {activeCase.quotesTotal} verified
+                        {quotesCheckedLive} / {activeCase.quotesTotal} run quotes verified
                       </span>
                     </span>
                   </div>
@@ -559,8 +586,7 @@ export function AuditScrubSection() {
                       <span>Python check · {activeCase.rule}</span>
                     </span>
                     <span className="font-mono text-[11.5px] text-redline tabular-nums">
-                      {liveVariance}
-                      {activeCase.varianceSuffix} variance ({activeCase.toleranceLabel})
+                      {varianceReadout(varianceFraction, activeCase)}
                     </span>
                   </div>
 

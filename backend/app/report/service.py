@@ -122,7 +122,7 @@ def _settings(run: RunResult, conflicts: list[Conflict],
                 out.setdefault((o.doc, o.location, c.fact, o.value), []).append(
                     (month(c.fact, c.as_of), 0, c.id, value))
         for a in impact.derived_facts(run.facts, c.fact, c.as_of, value, decided):
-            for f in ix.at(a.fact, a.as_of):
+            for f in impact.figures(ix, a.fact, a.as_of):
                 if f.source.doc != MODEL:
                     out.setdefault((f.source.doc, f.source.location, f.fact, f.value), []).append(
                         (month(a.fact, a.as_of), 1, c.id, a.value))
@@ -185,8 +185,17 @@ def _value(row: SheetRow) -> str:
     return "—" if row.value is None else fmt(row.value, row.unit)
 
 
+_MD_ESCAPES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", "`": "\\`", "\r": " ", "\n": " "})
+
+
+def _md_text(text: object) -> str:
+    """Founder or document text inside Markdown: raw HTML and code fences stay text, and one line stays one line.
+    Only the .md exports are escaped; decision_log keeps the text exactly as typed."""
+    return str(text).translate(_MD_ESCAPES)
+
+
 def _md_cell(text: object) -> str:
-    return str(text).replace("|", "\\|").replace("\n", " ")
+    return _md_text(text).replace("|", "\\|")
 
 
 def glossary(conflicts: list[Conflict], decisions: dict[str, Decision]) -> list[tuple[str, str | None, str, str]]:
@@ -238,13 +247,13 @@ def readiness_md(run: RunResult, conflicts: list[Conflict], decisions: dict[str,
     for f in fixes:
         by_doc.setdefault(f.doc, []).append(f)
     for doc, items in by_doc.items():
-        lines.append(f"### {doc}")
-        lines += [f"- {i.location}: {i.note} ({i.conflict_id})" for i in items]
+        lines.append(f"### {_md_text(doc)}")
+        lines += [f"- {_md_text(i.location)}: {_md_text(i.note)} ({i.conflict_id})" for i in items]
         lines.append("")
     if not by_doc:
         lines += ["No document changes needed.", ""]
-    lines += ["## Attach to the data room", ""] + ([f"- {e}" for e in evidence] or ["- No evidence listed"])
-    lines += ["", "## Not checked", ""] + [f"- {n}" for n in run.not_checked]
+    lines += ["## Attach to the data room", ""] + ([f"- {_md_text(e)}" for e in evidence] or ["- No evidence listed"])
+    lines += ["", "## Not checked", ""] + [f"- {_md_text(n)}" for n in run.not_checked]
     lines += ["", "## Run statistics", "",
               f"- Extraction mode: {u.mode}" + (f" ({u.model})" if u.model else ""),
               f"- LLM calls: {u.llm_calls} · tokens: {u.tokens} (input {u.input_tokens}, output {u.output_tokens})",

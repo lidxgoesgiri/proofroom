@@ -105,7 +105,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -223,7 +223,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -490,7 +490,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -578,7 +578,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -666,7 +666,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -754,7 +754,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -842,7 +842,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -857,7 +857,7 @@
           "request": {
             "name": "Impact preview of one decision",
             "description": {
-              "content": "Recomputes derived facts with the founder's value and lists documents to fix.",
+              "content": "Recomputes derived facts with the founder's value and lists documents to fix. An entered value that no company can have (a negative revenue, an ownership above 100%, a fractional headcount) is refused with invalid-value.",
               "type": "text/plain"
             },
             "url": {
@@ -942,7 +942,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "Signature invalid, run older than 24 hours, unknown conflict or malformed body",
+              "name": "Signature invalid, run older than 24 hours, unknown conflict, impossible entered value, duplicate decisions or malformed body",
               "originalRequest": {
                 "url": {
                   "path": [
@@ -982,7 +982,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -1027,7 +1027,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -1072,7 +1072,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -1180,7 +1180,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "name": "Signature invalid, run older than 24 hours, unknown conflict or malformed body",
+              "name": "Signature invalid, run older than 24 hours, unknown conflict, two decisions for one conflict (duplicate-decision) or malformed body",
               "originalRequest": {
                 "url": {
                   "path": [
@@ -1219,7 +1219,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -1263,7 +1263,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -1307,7 +1307,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"detail\": \"<string>\",\n  \"invalid_decisions\": [\n    {\n      \"conflict_id\": \"<string>\",\n      \"messages\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"conflict_id\": \"<string>\",\n      \"messages\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"missing_evidence\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"status\": \"<integer>\",\n  \"title\": \"<string>\",\n  \"type\": \"<string>\",\n  \"undecided_critical\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"detail\": \"<string>\",\n  \"invalid_decisions\": [\n    {\n      \"conflict_id\": \"<string>\",\n      \"messages\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    },\n    {\n      \"conflict_id\": \"<string>\",\n      \"messages\": [\n        \"<string>\",\n        \"<string>\"\n      ]\n    }\n  ],\n  \"missing_evidence\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"status\": \"<integer>\",\n  \"title\": \"<string>\",\n  \"type\": \"<string>\",\n  \"undecided_critical\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -1351,7 +1351,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
+              "body": "{\n  \"type\": \"<string>\",\n  \"title\": \"<string>\",\n  \"status\": \"<integer>\",\n  \"detail\": \"<string>\",\n  \"errors\": [\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    },\n    {\n      \"problem\": \"<string>\",\n      \"file\": \"<string,null>\",\n      \"row\": \"<integer,null>\",\n      \"column\": \"<string,null>\"\n    }\n  ],\n  \"unknown\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"duplicates\": [\n    \"<string>\",\n    \"<string>\"\n  ],\n  \"request_id\": \"<string>\",\n  \"retry_after\": \"<integer>\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }

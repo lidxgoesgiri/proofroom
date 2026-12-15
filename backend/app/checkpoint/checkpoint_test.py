@@ -1,5 +1,7 @@
 import copy
 
+from app.reconcile.rules import fmt
+from app.run.service import demo_documents
 from app.testkit.app import client
 from app.testkit.contract import assert_matches
 from app.testkit.datarooms import decide_all, upload_files
@@ -192,3 +194,148 @@ def test_an_arr_decision_recomputes_what_its_mrr_implies():
     fixes = {(f["doc"], f["location"], f["fact"]): f for f in r.json()["fix_list"]}
     assert round(fixes[("deck.md", "Slide 4", "arpa")]["should_be"]) == round(380000 / 12 / 101)
     assert fixes[("deck.md", "Slide 3", "growth_mom")]["should_be"] < 0
+
+
+def _card(run: dict, fact: str, rule: str | None = None) -> dict:
+    return next(x for x in run["conflicts"] if x["fact"] == fact and rule in (None, x["rule"]))
+
+
+def _entered(conflict_id: str, value: float) -> dict:
+    return {"conflict_id": conflict_id, "type": "enter_value", "value": value,
+            "evidence": {"document": "Board pack, Nov 2026", "kind": "other"}}
+
+
+def test_enter_value_rejects_impossible_domain_values():
+    run = _run()
+    impossible = [("founder_ownership", -5, "Percentage must be between 0 and 100"),
+                  ("founder_ownership", 105, "Percentage must be between 0 and 100"),
+                  ("revenue", -45600, "Use 0 or more"),
+                  ("pre_money", -1e12, "Use 0 or more"),
+                  ("headcount", 2.5, "Must be a whole number (0 or more)"),
+                  ("fully_diluted_shares", 0, "Must be a whole number greater than 0")]
+    for fact, value, message in impossible:
+        card = _card(run, fact)
+        entered = _entered(card["id"], value)
+        decisions = [d for d in decide_all(run) if d["conflict_id"] != card["id"]] + [entered]
+        r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+        assert r.status_code == 422, (fact, value, r.json())
+        assert_matches("/api/v1/exports", "post", r)
+        assert r.json()["invalid_decisions"] == [{"conflict_id": card["id"], "messages": [message]}]
+        p = c.post("/api/v1/runs/preview", json={"run": run, "decision": entered})
+        assert p.status_code == 400, (fact, value, p.json())
+        assert_matches("/api/v1/runs/preview", "post", p)
+        assert (p.json()["type"], p.json()["detail"]) == ("/problems/invalid-value", message)
+
+
+def test_enter_value_allows_negative_net_burn_and_negative_or_high_growth():
+    run = _run()
+    burn, revenue = _card(run, "net_burn", "SAME_FACT_DIFF"), _card(run, "revenue")
+    growth = _card(run, "growth_mom", "STALE_FACT")  # 2026-11: no other decision derives that month's growth
+    for card, value in ((burn, -10000), (growth, -15), (growth, 150), (revenue, 0)):
+        p = c.post("/api/v1/runs/preview", json={"run": run, "decision": _entered(card["id"], value)})
+        assert p.status_code == 200, (card["id"], value, p.json())
+        assert p.json()["resolved_value"] == value
+    for growth_value in (-15, 150):  # a cash-flow positive month, a falling or a fast-growing month, no revenue
+        decisions = [d for d in decide_all(run) if d["conflict_id"] not in (burn["id"], revenue["id"])] + [
+            _entered(burn["id"], -10000), _entered(growth["id"], growth_value), _entered(revenue["id"], 0)]
+        r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+        assert r.status_code == 200, r.json()
+    notes = [f["note"] for f in r.json()["fix_list"] if f["conflict_id"] == burn["id"]]
+    assert "Replace €60,000 with −€10,000" in notes
+
+
+def test_fmt_formats_negative_eur_with_minus_before_symbol():
+    assert fmt(-45600, "EUR/month") == "−€45,600"
+    assert fmt(45600, "EUR") == "€45,600"
+
+
+def _choice(conflict: dict, option: dict) -> dict:
+    return {"conflict_id": conflict["id"], "type": "choose_value", "chosen_fact": option["fact_id"],
+            "value": option["value"], "evidence": {"document": "Share register, 30 Nov 2026", "kind": "legal"}}
+
+
+def test_choosing_total_row_shares_flags_inconsistent_old_ratios_and_fixes_cap_table():
+    run = _run()
+    shares, founders, pool = (_card(run, "fully_diluted_shares"), _card(run, "founder_ownership"),
+                              _card(run, "option_pool"))
+    total_row = next(o for o in shares["options"] if not o["derived"])  # TOTAL row: 12,100,000
+    holder_sum = next(o for o in shares["options"] if o["derived"])  # sum of holder rows: 12,000,000
+    on_cap = {card["id"]: next(o for o in card["options"] if o["doc"] == "cap_table.csv")  # ratios over 12,000,000
+              for card in (founders, pool)}
+    others = [d for d in decide_all(run) if d["conflict_id"] not in (shares["id"], founders["id"], pool["id"])]
+
+    stale = others + [_choice(shares, total_row), _choice(founders, on_cap[founders["id"]]),
+                      _choice(pool, on_cap[pool["id"]])]
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": stale})
+    assert r.status_code == 422, r.json()
+    assert_matches("/api/v1/exports", "post", r)
+    assert r.json()["title"] == "Decisions disagree"
+    assert "66.67% vs 66.12%" in r.json()["detail"]  # ratios over 12,000,000 vs over 12,100,000
+    messages = {i["conflict_id"]: i["messages"] for i in r.json()["invalid_decisions"]}
+    assert set(messages) == {shares["id"], founders["id"]}  # 10.0% vs 9.92% option pool stays within 0.1 pt
+    assert any("deck.md (Slide 7)" in m for m in messages[founders["id"]])  # the deck states ownership a month earlier
+
+    rescaled = others + [_choice(shares, total_row), _entered(founders["id"], 66.12), _entered(pool["id"], 9.92)]
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": rescaled})
+    assert r.status_code == 200, r.json()
+    holder_rows = [f for f in r.json()["fix_list"] if f["conflict_id"] == shares["id"] and f["doc"] == "cap_table.csv"]
+    assert [f["location"] for f in holder_rows] == [holder_sum["location"]]
+    assert "sum of holder rows = 12,000,000" in holder_rows[0]["note"]
+
+    consistent = others + [_choice(shares, holder_sum), _choice(founders, on_cap[founders["id"]]),
+                           _choice(pool, on_cap[pool["id"]])]
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": consistent})
+    assert r.status_code == 200, r.json()
+    fixes = {(f["doc"], f["location"]): f for f in r.json()["fix_list"] if f["conflict_id"] == shares["id"]}
+    assert fixes[("cap_table.csv", total_row["location"])]["should_be"] == 12000000  # the TOTAL row says 12,100,000
+
+
+def test_duplicate_conflict_id_in_decisions_is_400():
+    run = _run()
+    decisions = decide_all(run)
+    mrr = _card(run, "mrr")
+    twice = decisions + [_entered(mrr["id"], 38900)]  # a second decision for a card decide_all already decided
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": twice})
+    assert r.status_code == 400, r.json()
+    assert_matches("/api/v1/exports", "post", r)
+    assert (r.json()["type"], r.json()["duplicates"]) == ("/problems/duplicate-decision", [mrr["id"]])
+    p = c.post("/api/v1/runs/preview", json={"run": run, "decision": _entered(_card(run, "revenue")["id"], 40000),
+                                             "decisions": twice})
+    assert p.status_code == 400, p.json()
+    assert_matches("/api/v1/runs/preview", "post", p)
+    assert p.json()["duplicates"] == [mrr["id"]]
+
+
+def test_preview_reports_clashes_against_earlier_decisions():
+    run = _run()
+    burn, runway = _card(run, "net_burn", "SAME_FACT_DIFF"), _card(run, "runway_months", "RUNWAY")
+    model_burn = next(o for o in burn["options"] if o["doc"] == "financial_model.csv")  # €60,000: 10.9 months
+    earlier = [_choice(burn, model_burn)]
+    deck_runway = next(o for o in runway["options"] if o["doc"] == "deck.md")  # 14 months
+    r = c.post("/api/v1/runs/preview", json={"run": run, "decision": _choice(runway, deck_runway),
+                                             "decisions": earlier})
+    assert r.status_code == 200, r.json()
+    assert_matches("/api/v1/runs/preview", "post", r)
+    clashes = r.json()["clashes"]
+    assert clashes and all(x["conflict_ids"] == [runway["id"], burn["id"]] for x in clashes)
+    assert clashes[0]["message"] == (f"{runway['id']} and {burn['id']} give deck.md (Slide 6) different values: "
+                                     "14.0 months vs 10.9 months.")
+    agreeing = next(o for o in runway["options"] if o["derived"])  # cash ÷ net burn = 10.9 months
+    r = c.post("/api/v1/runs/preview", json={"run": run, "decision": _choice(runway, agreeing), "decisions": earlier})
+    assert r.json()["clashes"] == []
+
+
+def test_choosing_the_holder_row_sum_recomputes_no_ratio_and_blocks_nothing():
+    docs = demo_documents()
+    docs.deck = docs.deck.replace("Founders own 66.7% fully diluted", "Founders own 67% fully diluted")
+    r = c.post("/api/v1/runs", files=upload_files(docs))
+    assert r.status_code == 200, r.json()
+    run = r.json()
+    shares, founders = _card(run, "fully_diluted_shares"), _card(run, "founder_ownership")
+    deck_founders = next(o for o in founders["options"] if o["doc"] == "deck.md")  # 67%; the cap table computes 66.67%
+    decisions = [d for d in decide_all(run) if d["conflict_id"] != founders["id"]] + [_choice(founders, deck_founders)]
+    assert next(d for d in decisions if d["conflict_id"] == shares["id"])["value"] == 12000000  # the holder-row sum
+    r = c.post("/api/v1/exports", json={"run": run, "decisions": decisions})
+    assert r.status_code == 200, r.json()  # 12,000,000 is the count the ratios already divide by: nothing to recompute
+    assert not [f for f in r.json()["fix_list"]
+                if f["conflict_id"] == shares["id"] and f["fact"] in ("founder_ownership", "option_pool")]

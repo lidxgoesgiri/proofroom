@@ -69,6 +69,18 @@ export function ReviewWorkspace() {
   const [gateProblem, setGateProblem] = useState<Problem | CheckpointProblem | null>(
     null,
   );
+  // Cards whose decisions disagree: the open card's preview, plus the decisions the export gate rejected.
+  const [previewClashIds, setPreviewClashIds] = useState<string[]>([]);
+  const clashingIds = useMemo(
+    () =>
+      new Set([
+        ...previewClashIds,
+        ...(gateProblem && isCheckpointProblem(gateProblem)
+          ? gateProblem.invalid_decisions.map((i) => i.conflict_id)
+          : []),
+      ]),
+    [previewClashIds, gateProblem],
+  );
 
   const listScopeRef = useRef<HTMLDivElement>(null);
   const inspectorCardRef = useRef<HTMLElement | null>(null);
@@ -247,6 +259,22 @@ export function ReviewWorkspace() {
     [captureFlipState, decisions, drafts, run],
   );
 
+  const focusConflict = useCallback(
+    (targetId: string) => {
+      setFilter("all");
+      setViewMode("decide");
+      setSelectedConflictId(targetId);
+      window.setTimeout(() => {
+        inspectorCardRef.current?.scrollIntoView({
+          behavior: reducedMotion ? "auto" : "smooth",
+          block: "center",
+        });
+        inspectorCardRef.current?.focus();
+      }, 60);
+    },
+    [reducedMotion],
+  );
+
   const handleExport = useCallback(async () => {
     if (!run) return;
     setGateProblem(null);
@@ -264,18 +292,7 @@ export function ReviewWorkspace() {
             err.problem.undecided_critical[0] ??
             err.problem.missing_evidence[0] ??
             err.problem.invalid_decisions[0]?.conflict_id;
-          if (targetId) {
-            setFilter("all");
-            setViewMode("decide");
-            setSelectedConflictId(targetId);
-            window.setTimeout(() => {
-              inspectorCardRef.current?.scrollIntoView({
-                behavior: reducedMotion ? "auto" : "smooth",
-                block: "center",
-              });
-              inspectorCardRef.current?.focus();
-            }, 60);
-          }
+          if (targetId) focusConflict(targetId);
         }
       } else {
         setGateProblem({
@@ -288,7 +305,7 @@ export function ReviewWorkspace() {
     } finally {
       setExporting(false);
     }
-  }, [decisions, reducedMotion, router, run]);
+  }, [decisions, focusConflict, router, run]);
 
   // live=false opens the recorded run (instant, no quota); live=true reads the demo files with the model now.
   const handleLoadDemo = async (live: boolean) => {
@@ -435,9 +452,14 @@ export function ReviewWorkspace() {
                   ) : null}
                 </div>
 
-                <div className="inline-flex rounded-full border border-rule bg-paper p-1">
+                <div
+                  role="group"
+                  aria-label="Review view"
+                  className="inline-flex rounded-full border border-rule bg-paper p-1"
+                >
                   <button
                     type="button"
+                    aria-pressed={viewMode === "decide"}
                     onClick={() => setViewMode("decide")}
                     className={`pr-pressable inline-flex min-h-[34px] items-center rounded-full px-4 text-[13px] font-medium tabular-nums cursor-pointer transition-colors ${
                       viewMode === "decide"
@@ -449,6 +471,7 @@ export function ReviewWorkspace() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={viewMode === "check"}
                     onClick={() => setViewMode("check")}
                     className={`pr-pressable inline-flex min-h-[34px] items-center rounded-full px-4 text-[13px] font-medium tabular-nums cursor-pointer transition-colors ${
                       viewMode === "check"
@@ -472,7 +495,9 @@ export function ReviewWorkspace() {
                 warningsDecided={warningsDecided}
                 exporting={exporting}
                 gateProblem={gateProblem}
+                hasClashes={clashingIds.size > 0}
                 onExport={handleExport}
+                onSelectConflict={focusConflict}
               />
               )}
 
@@ -566,6 +591,7 @@ export function ReviewWorkspace() {
                           const isDecided = Boolean(dec);
                           const isDeferred = dec?.type === "defer";
                           const isSelected = activeConflict?.id === conflict.id;
+                          const clashing = clashingIds.has(conflict.id);
 
                           return (
                             <button
@@ -573,6 +599,7 @@ export function ReviewWorkspace() {
                               type="button"
                               data-conflict-card={conflict.id}
                               data-decided={isDecided ? "true" : "false"}
+                              data-clash={clashing ? "true" : undefined}
                               aria-current={isSelected ? "true" : undefined}
                               onClick={() => setSelectedConflictId(conflict.id)}
                               className={`flex w-full items-start justify-between gap-2.5 border-l-2 px-4 py-3 text-left cursor-pointer transition-colors ${
@@ -616,20 +643,24 @@ export function ReviewWorkspace() {
 
                               <span
                                 className={`mt-0.5 shrink-0 font-mono text-[11px] ${
-                                  isDecided && !isDeferred
-                                    ? "text-tick"
-                                    : conflict.severity === "critical"
-                                      ? "text-redline"
-                                      : "text-muted"
+                                  clashing
+                                    ? "font-semibold text-redline"
+                                    : isDecided && !isDeferred
+                                      ? "text-tick"
+                                      : conflict.severity === "critical"
+                                        ? "text-redline"
+                                        : "text-muted"
                                 }`}
                               >
-                                {isDecided
-                                  ? isDeferred
-                                    ? "Deferred"
-                                    : "Done"
-                                  : conflict.severity === "critical"
-                                    ? "Critical"
-                                    : "Warn"}
+                                {clashing
+                                  ? "Clash"
+                                  : isDecided
+                                    ? isDeferred
+                                      ? "Deferred"
+                                      : "Done"
+                                    : conflict.severity === "critical"
+                                      ? "Critical"
+                                      : "Warn"}
                               </span>
                             </button>
                           );
@@ -680,6 +711,7 @@ export function ReviewWorkspace() {
                           onDraftChange={handleDraftChange}
                           recentEvidence={recentEvidence}
                           allDecisions={decisionList}
+                          onClashesChange={setPreviewClashIds}
                           mode="inspector"
                           run={run}
                           conflict={activeConflict}

@@ -1,4 +1,4 @@
-import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MotionPreferencesProvider } from "@/lib/motion/use-motion-mode";
@@ -94,5 +94,22 @@ describe("ReviewWorkspace keyboard", () => {
     fireEvent(radio, event);
     expect(event.defaultPrevented).toBe(true);
     expect(screen.getByText(/Inspecting 2 of 2/)).toBeInTheDocument();
+  });
+
+  it("exposes the Conflicts / Facts switch as a labelled group of pressed buttons", async () => {
+    const user = userEvent.setup();
+    render(
+      <MotionPreferencesProvider>
+        <ReviewWorkspace />
+      </MotionPreferencesProvider>,
+    );
+    const group = screen.getByRole("group", { name: "Review view" });
+    const conflicts = within(group).getByRole("button", { name: /Conflicts/ });
+    const facts = within(group).getByRole("button", { name: /Facts/ });
+    expect(conflicts).toHaveAttribute("aria-pressed", "true");
+    expect(facts).toHaveAttribute("aria-pressed", "false");
+    await user.click(facts);
+    expect(facts).toHaveAttribute("aria-pressed", "true");
+    expect(conflicts).toHaveAttribute("aria-pressed", "false");
   });
 });

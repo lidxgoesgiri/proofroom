@@ -13,6 +13,7 @@ import {
   formatRuleDescription,
   formatValue,
   sourceCodeForDoc,
+  validateFounderValue,
 } from "@/lib/api/format";
 import type {
   Conflict,
@@ -74,6 +75,33 @@ export function parseFounderNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** An example in the card's own unit, so a percentage field never suggests a euro amount. */
+export function placeholderForUnit(unit: string, fact: string): string {
+  if (unit === "%") return fact === "option_pool" ? "10.0" : fact === "growth_mom" ? "8.0" : "66.7";
+  if (unit === "people") return "14";
+  if (unit === "customers") return "98";
+  if (unit === "months") return "12.0";
+  if (unit === "shares") return "12000000";
+  if (fact === "arpa") return "420";
+  return unit === "EUR/month" ? "42000" : "504000";
+}
+
+/** What the founder has picked so far, in place of "No default selected" once there is a pick. */
+function selectionLabel(selection: RadioSelection, entered: number | null, unit: string): string {
+  switch (selection.kind) {
+    case "option":
+      return `Selected: ${formatValue(selection.option.value, unit)}`;
+    case "enter_value":
+      return `Selected: ${entered === null ? "another value" : formatValue(entered, unit)}`;
+    case "definition_difference":
+      return "Selected: definition difference";
+    case "defer":
+      return "Selected: defer";
+    default:
+      return "No default selected";
+  }
+}
+
 function initialSelection(conflict: Conflict, existing?: Decision): RadioSelection {
   if (!existing) return { kind: "none" };
   if (existing.type === "choose_value") {
@@ -106,6 +134,7 @@ export function ConflictCard({
   onDraftChange,
   recentEvidence,
   allDecisions,
+  onClashesChange,
 }: {
   run: RunResult;
   conflict: Conflict;
@@ -123,6 +152,8 @@ export function ConflictCard({
   recentEvidence?: Evidence[];
   /** Every decision so far: the preview recomputes derived facts with them, like the export does. */
   allDecisions?: Decision[];
+  /** Conflict ids whose decisions the current choice disagrees with (empty when none, or when the card closes). */
+  onClashesChange?: (conflictIds: string[]) => void;
 }) {
   const { reducedMotion } = useMotionMode();
   const baseId = useId();
@@ -200,6 +231,10 @@ export function ConflictCard({
     );
   }, [decision, isDeferred, reducedMotion]);
 
+  const enteredNumber = selection.kind === "enter_value" ? parseFounderNumber(enteredValue) : null;
+  // A value no company can have (negative revenue, 105% ownership) is never previewed or submitted.
+  const enteredProblem = enteredNumber !== null ? validateFounderValue(conflict.fact, enteredNumber) : null;
+
   const previewDraft: Decision | null = (() => {
     if (!bodyVisible) return null;
     if (selection.kind === "option") {
@@ -210,15 +245,12 @@ export function ConflictCard({
         value: selection.option.value,
       };
     }
-    if (selection.kind === "enter_value") {
-      const parsed = parseFounderNumber(enteredValue);
-      if (parsed !== null) {
-        return {
-          conflict_id: conflict.id,
-          type: "enter_value",
-          value: parsed,
-        };
-      }
+    if (selection.kind === "enter_value" && enteredNumber !== null && !enteredProblem) {
+      return {
+        conflict_id: conflict.id,
+        type: "enter_value",
+        value: enteredNumber,
+      };
     }
     return null;
   })();
@@ -226,45 +258,60 @@ export function ConflictCard({
   const draftSignature = previewDraft
     ? `${previewDraft.type}:${previewDraft.chosen_fact ?? ""}:${previewDraft.value ?? ""}`
     : null;
+  // Only the values of the other decisions change a preview. This card's own saved decision, or evidence typed
+  // on another card, must not send it again.
+  const othersSignature = (allDecisions ?? [])
+    .filter((d) => d.conflict_id !== conflict.id)
+    .map((d) => `${d.conflict_id}:${d.type}:${d.chosen_fact ?? ""}:${d.value ?? ""}`)
+    .sort()
+    .join("|");
 
-  // Live impact preview whenever a candidate numeric choice is active
+  // Live impact preview whenever a candidate numeric choice is active: one request per real change, and a newer
+  // change or a closed card aborts the request still in flight.
   useEffect(() => {
     if (!previewDraft || !draftSignature) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setPreviewLoading(true);
       try {
         const others = (allDecisions ?? []).filter((d) => d.conflict_id !== conflict.id);
-        const res = await previewDecision(run, previewDraft, others);
-        if (!cancelled) {
+        const res = await previewDecision(run, previewDraft, others, controller.signal);
+        if (!controller.signal.aborted) {
           setPreview(res);
           setPreviewError(null);
         }
       } catch (err) {
-        if (!cancelled) {
-          setPreview(null);
-          setPreviewError(
-            err instanceof ApiProblemError
-              ? err.message
-              : "the server could not be reached.",
-          );
-        }
+        if (controller.signal.aborted) return; // AbortError: this preview was replaced
+        setPreview(null);
+        setPreviewError(
+          err instanceof ApiProblemError
+            ? err.message
+            : "the server could not be reached.",
+        );
       } finally {
-        if (!cancelled) setPreviewLoading(false);
+        if (!controller.signal.aborted) setPreviewLoading(false);
       }
     }, selection.kind === "enter_value" ? 260 : 40);
 
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftSignature, run, allDecisions]);
+  }, [draftSignature, othersSignature, run]);
 
   const activePreview = draftSignature ? preview : null;
   const activePreviewLoading = Boolean(draftSignature) && previewLoading;
   const activePreviewError = draftSignature ? previewError : null;
+  const clashes = activePreview?.clashes ?? [];
+  const clashKey = [...new Set(clashes.flatMap((c) => c.conflict_ids))].join(",");
+
+  useEffect(() => {
+    if (!onClashesChange) return;
+    onClashesChange(clashKey ? clashKey.split(",") : []);
+    return () => onClashesChange([]);
+  }, [clashKey, onClashesChange]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -291,11 +338,10 @@ export function ConflictCard({
     } else if (selection.kind === "enter_value") {
       type = "enter_value";
       const parsed = parseFounderNumber(enteredValue);
-      if (parsed === null) {
-        setFieldError({
-          target: "value",
-          message: "Enter a valid number before deciding.",
-        });
+      const problem =
+        parsed === null ? "Enter a valid number before deciding." : validateFounderValue(conflict.fact, parsed);
+      if (problem) {
+        setFieldError({ target: "value", message: problem });
         valueInputRef.current?.focus();
         return;
       }
@@ -503,7 +549,9 @@ export function ConflictCard({
               {" — "}
               {formatRuleDescription(conflict.rule)}
             </p>
-            <span className="font-mono text-[11.5px] text-muted">No default selected</span>
+            <span data-testid="selection-state" className="font-mono text-[11.5px] text-muted">
+              {isDeferred ? "Deferred" : isDecided ? "Decided" : selectionLabel(selection, enteredNumber, conflict.unit)}
+            </span>
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-6">
@@ -561,6 +609,11 @@ export function ConflictCard({
                               <span className="font-mono tabular-nums text-ink">
                                 Computed: {opt.formula}
                               </span>
+                            ) : opt.formula ? (
+                              // a cap table ratio or sum: code computed it from rows, nobody wrote it down
+                              <span className="font-mono tabular-nums text-ink">
+                                Computed from {opt.doc}: {opt.formula}
+                              </span>
                             ) : (
                               <span className="flex items-start gap-1.5">
                                 <QuoteVerifiedMark className="mt-0.5 h-3.5 w-3.5" />
@@ -607,6 +660,7 @@ export function ConflictCard({
                       <label htmlFor={enterValId} className="sr-only">
                         Custom value in {conflict.unit}
                       </label>
+                      <div className="flex items-center gap-2">
                       <input
                         ref={valueInputRef}
                         id={enterValId}
@@ -619,15 +673,34 @@ export function ConflictCard({
                           setEnteredValue(e.target.value);
                           if (fieldError?.target === "value") setFieldError(null);
                         }}
-                        placeholder="504000"
-                        aria-invalid={fieldError?.target === "value" ? "true" : undefined}
+                        placeholder={placeholderForUnit(conflict.unit, conflict.fact)}
+                        aria-invalid={fieldError?.target === "value" || enteredProblem ? "true" : undefined}
+                        aria-describedby={
+                          fieldError?.target === "value" || enteredProblem ? `${enterValId}-message` : undefined
+                        }
                         className={`w-full max-w-xs min-h-[42px] rounded-[10px] border bg-sheet px-3.5 py-2 font-mono text-[16px] tabular-nums text-ink placeholder:text-muted sm:text-[14.5px] ${
-                          fieldError?.target === "value" ? "border-redline" : "border-rule-strong"
+                          fieldError?.target === "value" || enteredProblem ? "border-redline" : "border-rule-strong"
                         }`}
                       />
+                      <span
+                        data-testid="custom-value-unit"
+                        aria-hidden="true"
+                        className="shrink-0 font-mono text-[13px] text-muted"
+                      >
+                        {conflict.unit}
+                      </span>
+                      </div>
                       {fieldError?.target === "value" ? (
-                        <p role="alert" className="pr-reveal-up text-[13px] font-medium text-redline">
+                        <p
+                          id={`${enterValId}-message`}
+                          role="alert"
+                          className="pr-reveal-up text-[13px] font-medium text-redline"
+                        >
                           {fieldError.message}
+                        </p>
+                      ) : enteredProblem ? (
+                        <p id={`${enterValId}-message`} className="text-[13px] font-medium text-redline">
+                          {enteredProblem}
                         </p>
                       ) : null}
                     </div>
@@ -744,6 +817,21 @@ export function ConflictCard({
                     </Badge>
                   ) : null}
                 </div>
+
+                {clashes.length > 0 ? (
+                  <div
+                    role="alert"
+                    className="rounded-[8px] border border-redline/40 bg-redline-tint px-3 py-2.5 text-[12.5px] text-ink"
+                  >
+                    <p className="font-semibold text-redline">Decision conflict</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {clashes.map((c) => (
+                        <li key={`${c.doc}|${c.location}|${c.fact}`}>{c.message}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-1 text-graphite">Export stays blocked until one of these decisions changes.</p>
+                  </div>
+                ) : null}
 
                 <div className="flex flex-wrap items-baseline gap-3 font-mono tabular-nums">
                   {replacedOptions.map((o) => (

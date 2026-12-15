@@ -146,7 +146,9 @@ paths:
       - runs
       operationId: previewDecision
       summary: Impact preview of one decision
-      description: Recomputes derived facts with the founder's value and lists documents to fix.
+      description: Recomputes derived facts with the founder's value and lists documents to fix. An entered value
+        that no company can have (a negative revenue, an ownership above 100%, a fractional headcount) is refused
+        with invalid-value.
       requestBody:
         required: true
         content:
@@ -161,7 +163,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PreviewResult'
         '400':
-          description: Signature invalid, run older than 24 hours, unknown conflict or malformed body
+          description: Signature invalid, run older than 24 hours, unknown conflict, impossible entered value,
+            duplicate decisions or malformed body
           content:
             application/problem+json:
               schema:
@@ -199,7 +202,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExportResult'
         '400':
-          description: Signature invalid, run older than 24 hours, unknown conflict or malformed body
+          description: Signature invalid, run older than 24 hours, unknown conflict, two decisions for one conflict
+            (duplicate-decision) or malformed body
           content:
             application/problem+json:
               schema:
@@ -276,6 +280,29 @@ components:
                   type: array
                   items:
                     type: string
+    ClashItem:
+      description: A document figure that this decision and the founder's other decisions set to different values.
+      properties:
+        conflict_ids:
+          description: The decisions that disagree, this one first.
+          items:
+            type: string
+          type: array
+        doc:
+          type: string
+        location:
+          type: string
+        fact:
+          type: string
+        message:
+          type: string
+      type: object
+      required:
+      - conflict_ids
+      - doc
+      - location
+      - fact
+      - message
     Conflict:
       properties:
         id:
@@ -648,6 +675,13 @@ components:
           items:
             $ref: '#/components/schemas/FixItem'
           type: array
+        clashes:
+          description: Figures this decision would set to a different value than the founder's other decisions. Export
+            refuses them with 422 until one of the decisions changes, so the preview warns first.
+          items:
+            $ref: '#/components/schemas/ClashItem'
+          type: array
+          default: []
       type: object
       required:
       - resolved_value
@@ -662,7 +696,7 @@ components:
       - detail
       description: RFC 9457 problem details. type is one of /problems/file-schema-invalid, unsupported-file, payload-too-large,
         signature-invalid, run-expired, rules-version-mismatch, checkpoint-incomplete, rate-limited, internal, invalid-request,
-        unknown-conflict.
+        unknown-conflict, invalid-value, duplicate-decision.
       properties:
         type:
           type: string
@@ -699,6 +733,11 @@ components:
               problem:
                 type: string
         unknown:
+          type: array
+          items:
+            type: string
+        duplicates:
+          description: Conflict ids that appear more than once in decisions (duplicate-decision).
           type: array
           items:
             type: string

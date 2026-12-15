@@ -54,7 +54,7 @@ function ToastBody({
       onMouseLeave={handleResume}
       onFocusCapture={handlePause}
       onBlurCapture={handleResume}
-      className="pr-toast pointer-events-auto flex items-start gap-3 rounded-[12px] border border-tick/50 bg-paper px-4 py-3 text-ink shadow-md"
+      className="pr-toast pointer-events-auto flex w-full items-start gap-3 rounded-[12px] border border-tick/50 bg-paper px-4 py-3 text-ink shadow-md sm:w-auto"
     >
       <FounderTickMark size={20} className="mt-0.5" />
       <div className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ export function StatusToast({
     <div
       role="status"
       aria-live="polite"
-      className="no-print pointer-events-none fixed right-4 bottom-4 z-50 flex max-w-sm justify-end"
+      className="no-print pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-end sm:left-auto sm:max-w-sm"
     >
       {visible ? (
         <ToastBody
