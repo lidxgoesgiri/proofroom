@@ -19,8 +19,12 @@ Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agent
 
 ## Try it
 
-- App: <https://proofroom-delta.vercel.app>. *Try the demo* opens a recorded model run instantly; *Run live* reads
-  the demo files with the free model again (about 20 seconds).
+- App: <https://proofroom-delta.vercel.app>.
+  - *Try the demo* opens a signed, recorded model run of the demo data room instantly. It makes no model call and uses
+    no quota, so it works at any hour, even when every free model is at its daily limit.
+  - *Run live* reads the demo files with the free model again (about 20 seconds).
+  - `/workspace` checks your own files (CSV, Markdown or text PDF) and accepts your own Groq or OpenRouter key for
+    one run (sent as `X-Groq-Key` or `X-OpenRouter-Key`).
 - API: <https://proofroom-api.vercel.app/api/v1/health>. The contract is [`api/openapi.yaml`](api/openapi.yaml).
 
 Live runs are limited to 6 per 10 minutes per IP. The free OpenRouter models allow 50 requests a day (2 per run).
@@ -32,11 +36,42 @@ also bring their own Groq or OpenRouter key for one run; it is never stored or l
 
 | Part | State |
 | --- | --- |
-| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of six data rooms (two held out) |
-| Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), checkpoint review (`/review`), export report (`/report`), Vitest + Playwright e2e |
+| Backend API (`backend/`) | Working: 5 endpoints, 9 rules, checkpoint gate, reports, demo data, tests, eval set of six data rooms (A–C core, D regression, E prompt-injection, F held-out narrative) |
+| Frontend (`frontend/`) | Working: Next.js App Router landing scroll story (`/`), upload and bring-your-own-key workspace (`/workspace`), checkpoint review (`/review`), export report (`/report`), custom 404, Vitest + Playwright e2e |
 | API contract (`api/openapi.yaml`) | OpenAPI 3.1, linted by Redocly and Spectral (OWASP ruleset) |
-| CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, eval, frontend typecheck/lint/test/build |
+| CI (`.github/workflows/ci.yml`) | ruff, pytest, pip-audit, bandit, contract lint, Postman sync check, eval (regex and recorded replies), frontend typecheck/lint/test/build, Playwright e2e |
 | Deployment | Two Vercel projects from this repo: `proofroom` (root `frontend/`) and `proofroom-api` (root `backend/`); every push to `main` redeploys both |
+
+## Submission documents
+
+| Document | What it covers |
+| --- | --- |
+| [AI Disclosure Statement](docs/submission/ai-disclosure.md) | Every runtime model, provider and plan, calls and tokens per run, and the tools used to build Proofroom |
+| [Time-Saved Report](docs/submission/time-saved-report.md) | Manual review vs Proofroom on two equivalent synthetic data rooms, with the stopwatch pilot protocol |
+| [Human Judgment](docs/submission/human-judgment.md) | What the code does, what the founder decides, and the nine checkpoint rules the backend enforces |
+| [Responsible AI](docs/submission/responsible-ai.md) | Data used, privacy, reliability safeguards including prompt-injection defence, known limits, failure cases and bias |
+| [Evaluation](docs/eval.md) | Reproducible benchmark on rooms A–F, including the held-out narrative room F |
+| [Lighthouse audit](docs/lighthouse.md) | Lighthouse scores, live response times and the content security policy on Vercel |
+
+## Declared open-source libraries and components
+
+The challenge allows pre-existing libraries, templates and open-source components when they are declared. Proofroom
+uses these, as listed in [`backend/pyproject.toml`](backend/pyproject.toml),
+[`frontend/package.json`](frontend/package.json) and [`api/package.json`](api/package.json):
+
+| Area | Libraries |
+| --- | --- |
+| Backend runtime | FastAPI, Pydantic, python-multipart, httpx, pdfplumber |
+| Backend tests, security and local server | pytest, Hypothesis, Ruff, Bandit, pip-audit, jsonschema, PyYAML, Uvicorn |
+| Frontend runtime | Next.js 16, React 19, GSAP (`gsap`, `@gsap/react`), Lenis, Lucide React, `react-rough-notation`, `clsx`, `tailwind-merge`, `class-variance-authority` |
+| Frontend build, tests and lint | Tailwind CSS v4 (`@tailwindcss/postcss`), TypeScript, ESLint (`eslint-config-next`), Vitest (`@vitejs/plugin-react`, jsdom), Testing Library (`@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`), Playwright |
+| API contract tooling | Redocly CLI, Stoplight Spectral with `@stoplight/spectral-owasp-ruleset`, `openapi-to-postmanv2` |
+| Fonts | Instrument Serif, Plus Jakarta Sans and JetBrains Mono (Google Fonts, loaded with `next/font`) |
+| Scaffolding | Next.js project defaults (`create-next-app`) and the shadcn/ui setup (`components.json`, the `cn` class helper); the UI components themselves were written for Proofroom |
+
+Everything else in this repository, including the application code, reconciliation rules, UI components, demo and
+evaluation data rooms and documentation, was written for Proofroom during the submission period (first commit on
+10 Dec 2026).
 
 ## Architecture
 
