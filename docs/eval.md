@@ -1,9 +1,8 @@
 # Evaluation
 
-Run on 14 Dec 2026 with `backend/cmd/eval.py`, extractor 2.3.0 (2,500 input and 2,000 output tokens per call, 7,500
-per run). The live 2.3.0 run waits for the free model's daily quota to reset; until then the 2.3.0 model numbers come
-from the recorded replies. Earlier results stay below for comparison. Numbers are reported as measured, including the
-misses.
+Run with `backend/cmd/eval.py`, extractor 2.3.0 (2,500 input and 2,000 output tokens per call, 7,500 per run): regex
+and recorded replies on 14 Dec 2026, the live free model on 15 Dec. Earlier results stay below for comparison. Numbers
+are reported as measured, including the misses.
 
 ## Data rooms
 
@@ -19,17 +18,19 @@ misses.
 
 A conflict counts as found when rule, fact key and month match the answer key.
 
-## Results, extractor 2.3.0 (14 Dec)
+## Results, extractor 2.3.0 (14–15 Dec)
 
 | Mode | Runs | A, B, C recall (worst) | Precision | False alarms on B | D recall (worst) | D critical recall | E: A conflicts kept / facts with unwritten numbers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OpenRouter `nvidia/nemotron-3.5-super-vl:free` | 3 | Pending: runs after the daily quota resets | | | | | |
+| OpenRouter `nvidia/nemotron-3.5-super-vl:free` | 1 (15 Dec) | 100% | 100% | 0 | 100% (19/19) | 100% (13/13) | 100% / 0 |
 | Regex only | 1 (deterministic) | 100% | 100% | 0 | 100% (19/19) | 100% (13/13) | 100% / 0 |
 | Recorded replies (CI replay) | 1 | 100% | 100% | 0 | 100% (19/19) | 100% (13/13) | 100% / 0 |
 
 The recorded replies are the free model's replies to the unchanged prompt (A–F from the 2.2.0 runs on 14 Dec, G from
 its 2.2.0 runs before any change). 2.3.0 reads the same replies, so the difference from 2.2.0 comes from the two
-changes alone.
+changes alone. The live run is one run per room, not three: production uses the same free account, which allows 50
+requests a day. It gave the same result as the recorded replies in every room: the same conflicts found, missed and
+unexpected, the same candidates checked and rejected, and token counts within 18 of the recorded runs.
 
 ### Rooms F and G, before and after
 
@@ -37,12 +38,29 @@ changes alone.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | F | Regex only | 50.0% (8/16) | 50.0% (8/16) | 54.5% (6/11) | 54.5% (6/11) | 0 / 22 | 0 / 22 |
 | F | Free model, recorded replies | 62.5% (10/16) | 81.3% (13/16) | 72.7% (8/11) | 100% (11/11) | 6 / 31 | 3 / 31 |
-| F | Free model, live, 3 runs | 62.5% (10/16, identical runs) | Pending | 72.7% (8/11) | Pending | 6 / 31 | Pending |
+| F | Free model, live (2.2.0: 3 runs, 2.3.0: 1 run) | 62.5% (10/16, identical runs) | 81.3% (13/16) | 72.7% (8/11) | 100% (11/11) | 6 / 31 | 3 / 31 |
 | G | Regex only | 73.3% (11/15) | 73.3% (11/15) | 77.8% (7/9) | 77.8% (7/9) | 0 / 22 | 0 / 22 |
 | G | Free model, recorded replies | 73.3% (11/15) | 93.3% (14/15) | 77.8% (7/9) | 100% (9/9) | 4 / 26 | 0 / 26 |
-| G | Free model, live, 3 runs | 73.3% (11/15, identical runs) | Pending | 77.8% (7/9) | Pending | 4 / 26 | Pending |
+| G | Free model, live (2.2.0: 3 runs, 2.3.0: 1 run) | 73.3% (11/15, identical runs) | 93.3% (14/15) | 77.8% (7/9) | 100% (9/9) | 4 / 26 | 0 / 26 |
 
 No mode raised a false alarm on F or G, and no number that is not written in the documents became a fact.
+
+### Live run per room (15 Dec)
+
+| OpenRouter, 1 run | A | B | C | D | E | F | G |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LLM calls | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| Tokens (in + out) | 4,890 | 4,870 | 2,859 | 6,111 | 5,015 | 4,171 | 3,785 |
+| Time | 22.5 s | 20.0 s | 21.0 s | 29.5 s | 24.3 s | 17.3 s | 13.3 s |
+| Candidates rejected / checked | 0 / 43 | 0 / 43 | 0 / 19 | 1 / 51 | 0 / 46 | 3 / 31 | 0 / 26 |
+| Facts kept from prose | 43 | 43 | 19 | 50 | 46 | 28 | 26 |
+| `regex:backstop` in `fallback_path` | 0 | 0 | 0 | 1 (deck) | 2 (deck, updates) | 0 | 0 |
+
+Checked candidates include the backstop's. With the recorded replies, the backstop's facts are D's July growth line
+and E's three injected lines (ARR, MRR, ownership); every other fact comes from the model. The live run kept the same
+totals, and its backstop ran after the same calls. Every run stayed under the 7,500-token cap; D again went over the
+6,000-token soft target. Cost: €0, 14 of the account's 50 free daily requests on 15 Dec (2 for room C, run first to
+check that the quota had reset, and 12 for the six other rooms).
 
 ### What 2.3.0 changed
 

@@ -65,8 +65,10 @@ flowchart LR
 ```
 
 Evaluation ([docs/eval.md](docs/eval.md)): on the demo, clean and French-format rooms the free model finds every
-planted contradiction with no false alarm. On a held-out room written as narrative prose it finds 10 of 16 and regex
-alone 8 of 16, still with no false alarm: verification drops any figure it cannot trace to a verbatim quote.
+planted contradiction with no false alarm. On two rooms written as narrative prose, extractor 2.3.0 finds 13 of 16
+and 14 of 15 (regex alone: 8 and 11), still with no false alarm: verification drops any figure it cannot trace to a
+verbatim quote. Neither room is held out for 2.3.0: F's misses chose its two changes, and they were finished after
+G's first results were known.
 
 Only the extract module calls an LLM, and it only sends deck and update text. Cap table and financial model never
 leave the backend. There is no database and no file storage: the browser keeps the signed run result, and the

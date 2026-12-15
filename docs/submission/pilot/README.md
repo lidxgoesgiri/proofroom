@@ -69,16 +69,16 @@ Measures how long a founder needs to tie out a data room by hand and with Proofr
   conflict decided, every warning decided or deferred with a reason.
 - If export answers *Decisions disagree*, keep the clock running: fixing it is part of the task. Count it in
   `decide_422`.
-- Note the extraction mode from *Run statistics* on the report page. `regex` means the free quota ran out; room 2
-  then lists fewer contradictions.
+- Note the extraction mode from *Run statistics* on the report page. `regex` means the free quota ran out; on these
+  two rooms regex alone still lists every planted contradiction.
 
 ## Scoring
 
 - Manual: compare the answer sheet with `answer-key.md`. A row counts as found when it names the fact, the month (if
   the key has one) and at least one of the disagreeing values. Rows that match no key entry go in `extra_finds`; some
   may be real, so note them.
-- Proofroom: found is the number of cards the run listed that match the key (usually all of room 1 and 18 of 19 in
-  room 2), plus any key entry the tester added by hand.
+- Proofroom: found is the number of cards the run listed that match the key (in the evaluation, all of room 1 and
+  all 19 of room 2), plus any key entry the tester added by hand.
 - `results.csv` has one row per tester and condition, pre-filled with the order above. `minutes` takes one decimal.
 
 ## Reporting
