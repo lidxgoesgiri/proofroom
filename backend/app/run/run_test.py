@@ -452,6 +452,14 @@ def test_bsa_air_only_cap_table_emits_round_size_and_dilution_note():
     assert any("Unconverted BSA AIR" in n and "500,000" in n for n in body["not_checked"])
 
 
+def test_round_terms_card_says_the_cap_table_must_include_the_round_being_raised():
+    files = [("cap_table", ("cap_table.csv", BSA_AIR_CAP)), upload_files()[1],
+             ("deck", ("deck.md", "# Deck\n\n## Slide 7 — The round\n- Raising €750k pre-seed\n"))]
+    body = c.post("/api/v1/runs", files=files).json()
+    card = next(x for x in body["conflicts"] if x["rule"] == "ROUND_TERMS")
+    assert "pro-forma" in card["detail"], "a cap table from before the round shows the previous round"
+
+
 def test_demo_cap_table_lists_unconverted_bsa_air_in_not_checked():
     live = c.post("/api/v1/runs", files=upload_files()).json()
     recorded = c.get("/api/v1/demo").json()["recorded_run"]

@@ -54,7 +54,7 @@ A model at its quota is not an error: the run moves to the next step and still r
 
 | File | Columns or structure |
 | --- | --- |
-| `cap_table.csv` | `holder, holder_type, security, shares, invested_eur, as_of`; security is common, preferred, BSA AIR, SAFE, option or BSPCE; the round is the latest preferred rows, or the latest BSA AIR / SAFE money when there are none; BSA AIR / SAFE money with 0 shares is listed under *Not checked*; an optional `TOTAL` row is checked against the sum; up to 500 rows |
+| `cap_table.csv` | `holder, holder_type, security, shares, invested_eur, as_of`; security is common, preferred, BSA AIR, SAFE, option or BSPCE; the round is the latest preferred rows, or the latest BSA AIR / SAFE money when there are none, so a cap table must include the round being raised (pro-forma) for the round checks to compare like with like; BSA AIR / SAFE money with 0 shares is listed under *Not checked*; an optional `TOTAL` row is checked against the sum; up to 500 rows |
 | `financial_model.csv` | `month, mrr_eur, revenue_eur, cash_eur, net_burn_eur, headcount, paying_customers`, one row per month, up to 120 rows |
 | `deck.md` | One `## Slide N` heading per slide, up to 40 slides (or a text PDF: one slide per page, a short label line above its value is read as one line, pages without text go to *Not checked*) |
 | `updates/YYYY-MM.md` | One Markdown file per month, up to 12; only the three latest are read, older ones go to *Not checked* |

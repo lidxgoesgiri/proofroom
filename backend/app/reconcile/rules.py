@@ -227,9 +227,14 @@ def option_pool(ix: Index) -> list[Draft]:
     return _vs_cap(ix, "OPTION_POOL", "option_pool", lambda a, b: abs(a - b) > 0.5)
 
 
+_PRO_FORMA = (" The cap table's round is its latest preferred rows (or BSA AIR / SAFE money): if the cap table "
+              "predates the round being raised, add that round's rows to make it pro-forma.")
+
+
 def round_terms(ix: Index) -> list[Draft]:
     off = lambda a, b: rel_diff(a, b) > 0.01  # noqa: E731
-    return _vs_cap(ix, "ROUND_TERMS", "round_size", off) + _vs_cap(ix, "ROUND_TERMS", "pre_money", off)
+    drafts = _vs_cap(ix, "ROUND_TERMS", "round_size", off) + _vs_cap(ix, "ROUND_TERMS", "pre_money", off)
+    return [{**d, "detail": d["detail"] + _PRO_FORMA} for d in drafts]
 
 
 def stale_fact(ix: Index) -> list[Draft]:
