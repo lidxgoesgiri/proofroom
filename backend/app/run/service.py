@@ -79,11 +79,14 @@ def run(docs: Documents, settings: Settings, router: Router | None = None,
 
 
 def load_dir(path: Path) -> Documents:
-    """A data room laid out like the demo folder (used by the demo, evals and make_demo)."""
+    """A data room laid out like the demo folder (used by the demo, evals and make_demo); the deck may be a PDF."""
     updates = {p.name: p.read_text(encoding="utf-8") for p in sorted((path / "updates").glob("*.md"))}
+    pdf = path / "deck.pdf"
+    deck, name = ((ingest.pdf_text(pdf.read_bytes())[0], "deck.pdf") if pdf.exists()
+                  else ((path / "deck.md").read_text(encoding="utf-8"), "deck.md"))
     return Documents(cap_table=(path / "cap_table.csv").read_text(encoding="utf-8"),
                      financial_model=(path / "financial_model.csv").read_text(encoding="utf-8"),
-                     deck=(path / "deck.md").read_text(encoding="utf-8"), updates=updates)
+                     deck=deck, deck_name=name, updates=updates)
 
 
 def demo_documents() -> Documents:

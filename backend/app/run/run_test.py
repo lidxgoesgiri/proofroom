@@ -489,6 +489,17 @@ def test_pdf_kpi_labels_join_only_a_lone_label_above_a_lone_value():
     assert ":" not in tiles
 
 
+def test_a_data_room_folder_may_hold_its_deck_as_a_pdf(tmp_path):
+    from app.run.service import DEMO_DIR, load_dir
+    from app.testkit.pdf import text_pdf
+
+    for name in ("cap_table.csv", "financial_model.csv"):
+        (tmp_path / name).write_text((DEMO_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "deck.pdf").write_bytes(text_pdf([["## Slide 3 — Traction (October 2026)", "MRR: €42k"]]))
+    docs = load_dir(tmp_path)
+    assert docs.deck_name == "deck.pdf" and "MRR: €42k" in docs.deck and docs.updates == {}
+
+
 def test_pdf_glyph_codes_never_become_numbers():
     from app.run.ingest import pdf_text
     from app.testkit.pdf import text_pdf
