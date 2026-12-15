@@ -40,6 +40,11 @@ def line_month(text: str, pos: int, months: list[tuple[int, str]] | None = None)
     return months[0][1] if months else None
 
 
+def _named(text: str, start: int) -> bool:
+    """"Tier-1", "COVID-19": a number joined to a word by a hyphen is part of a name, not a figure."""
+    return start >= 2 and text[start - 1] in "-‐‑" and text[start - 2].isalpha()
+
+
 def candidates(lines: list[Line]) -> list[Candidate]:
     out: list[Candidate] = []
     for line in lines:
@@ -66,7 +71,7 @@ def _table_row(line: Line) -> list[Candidate]:
 def _line(line: Line) -> list[Candidate]:
     text = line.text
     kws = keywords.spans(text)
-    toks = find_tokens(text)
+    toks = [t for t in find_tokens(text) if not _named(text, t.start)]
     months = find_months(text)
     starts = [t.start for t in toks]
     pairs = []
