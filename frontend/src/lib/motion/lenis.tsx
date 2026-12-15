@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type Lenis from "lenis";
-import { loadLandingGsap } from "@/lib/motion/gsap";
+import { loadLandingGsap, whenScrollStoryStarts } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 
 interface LandingScrollContextValue {
@@ -56,7 +56,7 @@ export function LandingLenisProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       const [{ default: LenisCtor }, { gsap, ScrollTrigger }] = await Promise.all([
-        import("lenis"),
+        whenScrollStoryStarts().then(() => import("lenis")),
         loadLandingGsap(),
       ]);
 

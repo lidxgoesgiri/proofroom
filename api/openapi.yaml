@@ -79,8 +79,10 @@ paths:
       description: 'Two LLM calls at most (deck lines, latest update lines), each at most 2,500 input and 2,000
         output tokens, 7,500 per run. Order: X-Groq-Key, X-OpenRouter-Key, the primary provider''s free models, the
         other free provider''s models when the server has keys for both, regex; usage.fallback_path records each
-        step. An exhausted model quota is not an error: the run still returns 200. Rate limit: 6 runs per 10 minutes
-        per IP.'
+        step. Model calls share a 45-second deadline per run, and each call gets at most the time left (20 s at
+        most); after the deadline, regex reads the remaining lines and usage.fallback_path records a deadline step.
+        An exhausted model quota or a passed deadline is not an error: the run still returns 200. Rate limit: 6 runs
+        per 10 minutes per IP.'
       parameters:
       - name: X-Groq-Key
         in: header

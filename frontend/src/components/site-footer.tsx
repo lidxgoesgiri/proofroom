@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type PointerEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { loadLandingGsap } from "@/lib/motion/gsap";
+import { loadLandingGsap } from "@/lib/motion/landing-gsap";
 import { useMotionMode } from "@/lib/motion/use-motion-mode";
 import { ProofroomLogo } from "@/components/proofroom-logo";
 

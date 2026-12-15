@@ -5,8 +5,8 @@ import pytest
 from app.extract import keywords, prefilter, service
 from app.extract.quotes import verify
 from app.extract.schema import Candidate
-from app.platform.config import GROQ_MODELS, OPENROUTER_MODELS, Settings
-from app.platform.llm.client import LLMUnavailable
+from app.platform.config import GROQ_MODELS, OPENROUTER_MODELS, RUN_DEADLINE_S, Settings
+from app.platform.llm.client import TIMEOUT_S, LLMUnavailable
 from app.platform.llm.router import Router
 from app.run.ingest import deck_lines, update_lines
 from app.testkit.fake_llm import FakeTransport
@@ -197,6 +197,23 @@ def test_byok_tries_both_groq_models_then_the_server_key_and_never_blocks_other_
 def test_all_models_down_falls_back_to_regex():
     ex = service.extract(*lines(), groq(FakeTransport(*[LLMUnavailable("429", 429, 60)] * 4)))
     assert ex.mode == "regex" and ex.fallback_path[-1] == "regex"
+    assert {f.fact for f in ex.facts} >= {"mrr", "arr", "paying_customers"}
+
+
+def test_a_hanging_provider_stops_at_the_run_deadline_and_regex_reads_the_lines():
+    now, timeouts = [0.0], []
+
+    def hang(*_, timeout):
+        timeouts.append(timeout)
+        now[0] += timeout  # nothing comes back before the timeout
+        raise LLMUnavailable("timeout")
+
+    router = Router(Settings(llm_provider="groq", groq_api_key="k"), transport=hang, sleep=lambda s: None,
+                    clock=lambda: now[0])
+    ex = service.extract(*lines(), router)
+    assert sum(timeouts) == now[0] == RUN_DEADLINE_S, "each call gets at most the time left"
+    assert max(timeouts) <= TIMEOUT_S
+    assert ex.fallback_path[-2:] == ["deadline", "regex"] and ex.mode == "regex"
     assert {f.fact for f in ex.facts} >= {"mrr", "arr", "paying_customers"}
 
 
