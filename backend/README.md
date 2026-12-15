@@ -24,7 +24,7 @@ Load a local `.env` with `uv run --env-file .env <command>`.
 | `GET /api/v1/health` | Status, extraction mode, rules version, each model step `ok` or `limited` with its reset time |
 | `GET /api/v1/demo` | `{files, recorded_run}`: the demo data room and a recorded model run of it, signed at request time |
 | `POST /api/v1/runs` | Multipart `cap_table`, `financial_model`, `deck`, `updates[]`; optional `X-Groq-Key` or `X-OpenRouter-Key` |
-| `POST /api/v1/runs/preview` | `{run, decision, decisions[]}` → recomputed derived facts and documents to fix; the other decisions replace model inputs, as at export |
+| `POST /api/v1/runs/preview` | `{run, decision, decisions[]}` → `resolved_value`, recomputed derived facts (`affected_facts`), documents to fix (`documents_to_fix`) and decisions that set a document figure to a different value than this one (`clashes[]`, which export refuses with 422); the other decisions replace model inputs, as at export |
 | `POST /api/v1/exports` | `{run, decisions[]}` → 422 until the checkpoint passes, then the reports |
 
 `GET /demo` and `GET /health` are not rate limited; `POST /runs` allows 6 runs per 10 minutes per IP (best effort,
@@ -40,7 +40,11 @@ in memory). Full schemas: [`../api/openapi.yaml`](../api/openapi.yaml).
 | `/problems/signature-invalid` | 400 | The run was changed after signing |
 | `/problems/run-expired` | 400 | The run is older than 24 hours |
 | `/problems/rules-version-mismatch` | 409 | The server's `rules_version` changed since the run |
-| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision or evidence, or two decisions give one document figure different values (beyond its rule tolerance, same month) |
+| `/problems/invalid-request` | 400 | Malformed JSON body or a missing required field; `errors[]` names each field |
+| `/problems/invalid-value` | 400 | Preview of an entered value that cannot be true (negative revenue or cash, ownership above 100%, fractional headcount); at export the same check lands in `invalid_decisions` |
+| `/problems/duplicate-decision` | 400 | More than one decision for the same `conflict_id` (`duplicates[]`) |
+| `/problems/unknown-conflict` | 400 | A decision refers to a `conflict_id` that is not in the signed run (`unknown[]`) |
+| `/problems/checkpoint-incomplete` | 422 | A critical conflict lacks a decision or evidence, a decision is incomplete (a deferral without a reason, an impossible value), or two decisions give one document figure different values (beyond its rule tolerance, same month); listed in `undecided_critical`, `missing_evidence` and `invalid_decisions` |
 | `/problems/rate-limited` | 429 | More than 6 runs in 10 minutes |
 | `/problems/internal` | 500 | Unexpected error; includes `request_id` |
 
@@ -113,5 +117,6 @@ uv run --env-file .env python cmd/eval.py --mode llm --runs 3 --record
 uv run python cmd/eval.py --disable ARR_VS_MRR          # control: must FAIL
 ```
 
-Rooms A (demo), B (clean), C (French formats), D (held out: written separately, without access to the prompt
-or the keyword list) and E (A plus prompt-injection lines). Results: [`../docs/eval.md`](../docs/eval.md).
+Rooms A (demo), B (clean), C (French formats), D (regression: Quaiflow SAS, French and English, tuned since
+2.1.0), E (A plus prompt-injection lines) and F (held out, narrative: Vermeil SAS, 16 planted conflicts written as
+prose, never tuned against). Results: [`../docs/eval.md`](../docs/eval.md).
