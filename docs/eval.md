@@ -30,7 +30,9 @@ The recorded replies are the free model's replies to the unchanged prompt (A–F
 its 2.2.0 runs before any change). 2.3.0 reads the same replies, so the difference from 2.2.0 comes from the two
 changes alone. The live run is one run per room, not three: production uses the same free account, which allows 50
 requests a day. It gave the same result as the recorded replies in every room: the same conflicts found, missed and
-unexpected, the same candidates checked and rejected, and token counts within 18 of the recorded runs.
+unexpected, the same candidates checked and rejected, and token counts within 18 of the recorded runs. It ran before
+the 45 s run deadline (at most 20 s per call) reached this branch from `main`; no room took more than 29.5 s for its
+two calls.
 
 ### Rooms F and G, before and after
 
