@@ -29,8 +29,9 @@ describe("runNotice", () => {
     const backup = { ...base, model: "qwen/qwen3.8-27b", fallback_path: ["gpt-oss-20b:429", "qwen3.8-27b:ok"] };
     expect(runNotice(backup)).toBe("Ran with qwen/qwen3.8-27b because the primary model is busy.");
     expect(runNotice({ ...base, fallback_path: ["byok/gpt-oss-20b:ok"] })).toBe("Using your Groq key.");
-    expect(runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "gpt-oss-20b:429", "regex"] })).toMatch(
-      /Part of your documents ran without AI/,
+    // the primary answered the deck, then every model failed on the updates: the primary was not busy
+    expect(runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "gpt-oss-20b:429", "regex"] })).toBe(
+      "Part of your documents ran without AI after the models failed, so some figures may be missing.",
     );
     expect(runNotice({ ...base, truncated: true })).toMatch(/did not fit the token budget/);
   });
@@ -50,14 +51,37 @@ describe("runNotice", () => {
         fallback_path: ["byok-or/nemotron-3.5-super-vl:free:ok", "regex:backstop"],
       }),
     ).toMatch(/^Using your OpenRouter key\. Lines the model gave no verified figure for/);
-    // the user's key was at its limit and the server's model ran: never claim the user's key was used
+  });
+
+  it("says when the user's own key could not be used and which key ran instead", () => {
+    const nemotron = "nvidia/nemotron-3.5-super-vl:free";
+    const limited = ["byok-or/nemotron-3.5-super-vl:free:429", "byok-or/gemma-4-31b-it:free:429"];
+    expect(runNotice({ ...base, model: nemotron, fallback_path: [...limited, "nemotron-3.5-super-vl:free:ok"] })).toBe(
+      `Your OpenRouter key was at its limit, so ${nemotron} ran on Proofroom's key.`,
+    );
+    expect(runNotice({ ...base, fallback_path: ["byok/gpt-oss-20b:401", "gpt-oss-20b:ok"] })).toBe(
+      "Your Groq key could not be used, so openai/gpt-oss-20b ran on Proofroom's key.",
+    );
     expect(
-      runNotice({
-        ...base,
-        model: "openai/gpt-oss-20b",
-        fallback_path: ["byok-or/nemotron-3.5-super-vl:free:429", "gpt-oss-20b:ok"],
-      }),
-    ).not.toMatch(/Using your OpenRouter key/);
+      runNotice({ ...base, mode: "regex", model: null, fallback_path: ["byok/gpt-oss-20b:401", "regex"] }),
+    ).toBe(
+      "Ran without AI: your Groq key could not be used and no other model was available, so figures in your deck and updates may be missing. Cap table and financial model facts are complete.",
+    );
+  });
+
+  it("names the real cause when lines were read without AI", () => {
+    expect(runNotice({ ...base, mode: "regex", model: null, fallback_path: ["deadline", "regex"] })).toBe(
+      "Ran without AI: the free models did not answer in time, so figures in your deck and updates may be missing. Cap table and financial model facts are complete. Try again in a minute.",
+    );
+    expect(runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "deadline", "regex"] })).toBe(
+      "Part of your documents was read without AI because the models did not answer in time, so some figures may be missing.",
+    );
+    expect(runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "budget:regex"] })).toBe(
+      "Part of your documents was read without AI because the run reached its token budget, so some figures may be missing.",
+    );
+    expect(runNotice({ ...base, fallback_path: ["gpt-oss-20b:ok", "budget", "regex"] })).toBe(
+      "Part of your documents was read without AI because the run reached its token budget, so some figures may be missing.",
+    );
   });
 });
 

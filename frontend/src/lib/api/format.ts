@@ -162,19 +162,38 @@ export function formatElapsed(seconds: number): string {
  */
 export function runNotice(usage: Usage): string | null {
   const path = usage.fallback_path ?? [];
+  // the user's own key is tried first: "byok/..." for Groq, "byok-or/..." for OpenRouter
+  const keySteps = path.filter((p) => p.startsWith("byok"));
+  const keyUsed = keySteps.find((p) => p.endsWith(":ok"));
+  const keyFailed = keySteps.length > 0 && !keyUsed;
+  const keyName = (step: string) => (step.startsWith("byok-or/") ? "OpenRouter" : "Groq");
+  const timedOut = path.includes("deadline");
   if (usage.mode === "regex") {
-    return "Ran without AI: no model was available (free limit reached or none configured), so figures in your deck and updates may be missing. Cap table and financial model facts are complete. Add your own Groq or OpenRouter key on the upload screen to run with a model.";
+    const lost = "so figures in your deck and updates may be missing. Cap table and financial model facts are complete.";
+    if (timedOut) return `Ran without AI: the free models did not answer in time, ${lost} Try again in a minute.`;
+    if (keyFailed) {
+      return `Ran without AI: your ${keyName(keySteps[0])} key could not be used and no other model was available, ${lost}`;
+    }
+    return `Ran without AI: no model was available (free limit reached or none configured), ${lost} Add your own Groq or OpenRouter key on the upload screen to run with a model.`;
   }
   if (usage.mode !== "llm" && usage.mode !== "ollama") return null;
   const notes: string[] = [];
-  if (path.some((p) => p.startsWith("byok/") && p.endsWith(":ok"))) {
-    notes.push("Using your Groq key.");
-  } else if (path.some((p) => p.startsWith("byok-or/") && p.endsWith(":ok"))) {
-    notes.push("Using your OpenRouter key.");
-  } else if (usage.model && path.some((p) => /:(429|limited)$/.test(p))) {
+  const firstServerStep = path.find((p) => !p.startsWith("byok"));
+  if (keyUsed) {
+    notes.push(`Using your ${keyName(keyUsed)} key.`);
+  } else if (keyFailed && usage.model) {
+    const limited = keySteps.some((p) => /:(429|limited)$/.test(p));
+    notes.push(
+      `Your ${keyName(keySteps[0])} key ${limited ? "was at its limit" : "could not be used"}, so ${usage.model} ran on Proofroom's key.`,
+    );
+  } else if (usage.model && firstServerStep && /:(429|limited)$/.test(firstServerStep)) {
     notes.push(`Ran with ${usage.model} because the primary model is busy.`);
   }
-  if (path.includes("regex") || path.includes("budget:regex")) {
+  if (timedOut) {
+    notes.push("Part of your documents was read without AI because the models did not answer in time, so some figures may be missing.");
+  } else if (path.includes("budget") || path.includes("budget:regex")) {
+    notes.push("Part of your documents was read without AI because the run reached its token budget, so some figures may be missing.");
+  } else if (path.includes("regex")) {
     notes.push("Part of your documents ran without AI after the models failed, so some figures may be missing.");
   } else if (path.includes("regex:backstop")) {
     notes.push("Lines the model gave no verified figure for were also read without AI; those figures were checked against their quotes too.");
