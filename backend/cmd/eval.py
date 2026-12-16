@@ -8,8 +8,9 @@ and time per run. Results are reported as they are: worst run and mean.
     python cmd/eval.py --disable ARR_VS_MRR     # control: must FAIL
 
 Gate (exit 1), on the worst run: recall >= 90% overall and per rule on the tuned rooms A, B, C; at most one false
-alarm on B; room E keeps A's conflicts and shows no fact whose number is not written in the documents. Room D is held
-out (it never tuned the prompt): reported in every mode, gated on critical recall in live mode only. Rooms F and G are
+alarm on B; room E keeps A's conflicts and shows no fact whose number is not written in the documents. Room D is a
+regression room (written blind, tuned since extractor 2.1.0): reported in every mode, gated on critical recall in live
+mode only. Rooms F and G are
 written as narrative prose: reported in every mode (held_out_F, held_out_G), never gated. Both were held out up to
 extractor 2.2.0; 2.3.0 was changed after their results were known. Room H was written by an outside tester (deck as
 a PDF): reported in every mode (outside_H), never gated; it was held out for 2.3.0 only, since 2.3.1 fixed what it
