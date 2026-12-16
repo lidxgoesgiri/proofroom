@@ -531,7 +531,7 @@ export function ReviewWorkspace() {
                       <div
                         role="group"
                         aria-label="Filter conflicts"
-                        className="flex flex-wrap gap-1.5"
+                        className="flex flex-wrap gap-1"
                       >
                         {(
                           [
@@ -555,7 +555,7 @@ export function ReviewWorkspace() {
                               type="button"
                               aria-pressed={active}
                               onClick={() => setFilter(tab.id)}
-                              className={`pr-pressable min-h-[30px] rounded-full border px-2.5 text-[12px] font-medium tabular-nums cursor-pointer ${
+                              className={`pr-pressable min-h-[30px] whitespace-nowrap rounded-full border px-2 text-[11.5px] font-medium tabular-nums cursor-pointer ${
                                 active
                                   ? "border-ink bg-ink text-sheet"
                                   : "border-rule bg-paper text-graphite hover:text-ink"

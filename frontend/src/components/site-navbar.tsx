@@ -93,7 +93,7 @@ export function SiteNavbar({
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-rule bg-sheet/80 backdrop-blur-md">
-      <div className="workpaper-container flex h-[var(--header-height)] items-center justify-between gap-3">
+      <div className="workpaper-container flex h-[var(--header-height)] items-center justify-between gap-2 sm:gap-3">
         {/* Left: Brand mark (always returns to `/` overview) */}
         <Link
           href="/"
@@ -132,7 +132,7 @@ export function SiteNavbar({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex min-h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] font-medium no-underline transition-colors",
+                    "inline-flex min-h-[30px] items-center gap-1 rounded-full px-2.5 text-[12.5px] font-medium no-underline transition-colors sm:gap-1.5 sm:px-3 sm:text-[13px]",
                     active
                       ? "bg-ink text-sheet"
                       : "text-graphite hover:text-ink",
