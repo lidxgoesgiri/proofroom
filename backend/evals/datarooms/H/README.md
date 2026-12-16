@@ -11,7 +11,7 @@ verifier and rules, and `cmd/eval_test.py` re-checks that the reading still give
 Four of the tester's contradictions are outside what Proofroom reads:
 - Q3 revenue totals (€615,000 in the deck, €576,500 in the September update, €571,000 in the model): a quarter is
   not one month's revenue. Since 2.3.1 those lines are listed under *Not checked*.
-- Gross margin, 84% in the deck vs 79% in the October update: not one of the nine facts.
+- Gross margin, 84% in the deck vs 79% in the October update: not one of the 14 fact-sheet metrics Proofroom tracks.
 - ARPA, €3,235 vs €3,355: 3.6% apart, inside the 10% tolerance of MRR ÷ customers.
 - "Zero outstanding convertible debt or SAFEs" next to a SAFE row: a sentence, not a figure. The SAFE row is listed
   under *Not checked*.

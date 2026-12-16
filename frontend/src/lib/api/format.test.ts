@@ -34,6 +34,31 @@ describe("runNotice", () => {
     );
     expect(runNotice({ ...base, truncated: true })).toMatch(/did not fit the token budget/);
   });
+
+  it("names the user's OpenRouter key, and both providers when no model ran", () => {
+    expect(runNotice({ ...base, mode: "regex", model: null, fallback_path: ["regex"] })).toMatch(
+      /Groq or OpenRouter key/,
+    );
+    const nemotron = "nvidia/nemotron-3.5-super-vl:free";
+    expect(runNotice({ ...base, model: nemotron, fallback_path: ["byok-or/nemotron-3.5-super-vl:free:ok"] })).toBe(
+      "Using your OpenRouter key.",
+    );
+    expect(
+      runNotice({
+        ...base,
+        model: nemotron,
+        fallback_path: ["byok-or/nemotron-3.5-super-vl:free:ok", "regex:backstop"],
+      }),
+    ).toMatch(/^Using your OpenRouter key\. Lines the model gave no verified figure for/);
+    // the user's key was at its limit and the server's model ran: never claim the user's key was used
+    expect(
+      runNotice({
+        ...base,
+        model: "openai/gpt-oss-20b",
+        fallback_path: ["byok-or/nemotron-3.5-super-vl:free:429", "gpt-oss-20b:ok"],
+      }),
+    ).not.toMatch(/Using your OpenRouter key/);
+  });
 });
 
 describe("formatValue", () => {

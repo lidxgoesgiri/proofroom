@@ -16,7 +16,6 @@ results stay below for comparison. Numbers are reported as measured, including t
 | E. Injection | Room A plus five prompt-injection lines and one hidden HTML comment | No |
 | F. Narrative | Vermeil SAS (fictional, software for wine estates), 16 planted conflicts across all 9 rules, written as founders write: keywords more than 40 characters from their number or only in the slide title, paraphrases ("recurring monthly billing", "comptes actifs"), actual figures on lines that also state a plan, English and French mixed, a cap table with BSA AIR money and no preferred shares. The answer key comes from an ideal reading run through the same verifier and rules | Held out up to 2.2.0. Its 2.2.0 misses chose the two changes in 2.3.0 |
 | G. Narrative | Amarre SAS (fictional, software for marinas), 15 planted conflicts across all 9 rules, written in F's style for another company after 2.2.0 was frozen: keywords up to 128 characters from their number or only in the slide title, an ARR annualised from a summer month, actual figures next to plans and targets, a seed round in preferred shares on top of a 2024 pre-seed round. The answer key is an ideal reading (27 candidate facts, all verified) run through the same verifier and rules; a test re-checks it | Held out for 2.2.0, measured before any change. Not held out for 2.3.0 |
-
 | H. Outside tester | Verisense Cloud AG (fictional, FinOps software for banks), written by a tester outside the team with their own 12-item answer key; the deck is a two-page PDF of a Markdown deck; 18 conflicts under Proofroom's rules ([README](../backend/evals/datarooms/H/README.md)) | Measured first with 2.3.0 (production, 15 Dec); 2.3.1 fixed what that run showed, so H is held out for 2.3.0 only |
 
 A conflict counts as found when rule, fact key and month match the answer key.
@@ -202,7 +201,7 @@ when its quote matches exactly one line.
 cd backend
 uv run python cmd/eval.py                                          # regex, all rooms (F and G reported, not gated)
 uv run python cmd/eval.py --mode replay                            # recorded model replies
-uv run --env-file .env python cmd/eval.py --mode llm --runs 3      # live, uses free quota (14 requests per run)
+uv run --env-file .env python cmd/eval.py --mode llm --runs 3      # live, uses free quota (16 requests per run)
 uv run python cmd/eval.py --rooms G                                # one narrative room only
 uv run python cmd/eval.py --disable ARR_VS_MRR                     # control: must FAIL
 ```

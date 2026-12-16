@@ -163,12 +163,14 @@ export function formatElapsed(seconds: number): string {
 export function runNotice(usage: Usage): string | null {
   const path = usage.fallback_path ?? [];
   if (usage.mode === "regex") {
-    return "Ran without AI: no model was available (free limit reached or none configured), so figures in your deck and updates may be missing. Cap table and financial model facts are complete. Add your own Groq key on the upload screen to run with a model.";
+    return "Ran without AI: no model was available (free limit reached or none configured), so figures in your deck and updates may be missing. Cap table and financial model facts are complete. Add your own Groq or OpenRouter key on the upload screen to run with a model.";
   }
   if (usage.mode !== "llm" && usage.mode !== "ollama") return null;
   const notes: string[] = [];
   if (path.some((p) => p.startsWith("byok/") && p.endsWith(":ok"))) {
     notes.push("Using your Groq key.");
+  } else if (path.some((p) => p.startsWith("byok-or/") && p.endsWith(":ok"))) {
+    notes.push("Using your OpenRouter key.");
   } else if (usage.model && path.some((p) => /:(429|limited)$/.test(p))) {
     notes.push(`Ran with ${usage.model} because the primary model is busy.`);
   }
