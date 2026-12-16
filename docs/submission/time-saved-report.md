@@ -1,7 +1,5 @@
 # Time-Saved Report
 
-_Template. Fill in after the stopwatch pilot; do not publish estimates as measurements._
-
 ## Task
 
 Find every number that disagrees across cap table, financial model, deck and the last three investor updates, then
@@ -14,25 +12,38 @@ set the correct value with evidence.
 - After: Proofroom reads and checks every figure in one run and lists each contradiction with verbatim quotes. The
   founder decides each card with a supporting document and exports.
 
-## Protocol
+## How it was measured
 
-The full kit is in [`pilot/`](pilot/README.md): tester brief, answer sheet, the two rooms, answer key and results sheet.
+The test used room H, Verisense Cloud AG. It was written by a tester outside the team together with their own answer
+key of 12 contradictions ([room H](../../backend/evals/datarooms/H/README.md)).
 
-1. 3–5 testers (student founders or incubator members) who have not used Proofroom.
-2. Two equivalent synthetic data rooms: room 1 has 22 planted contradictions, room 2 has 19. Each tester does one by
-   hand and the other with Proofroom; order and room are counterbalanced.
-3. Same task in both conditions, timed with a stopwatch, with a 40-minute cap per condition. In the Proofroom
-   condition the clock stops at a successful export with every card decided or deferred.
-4. Report median minutes, contradictions found per condition, and one quote per tester. This is a small pilot.
+- **By hand:** four people searched room H for contradictions. Two were team members and two were outside testers.
+  They were timed on a phone stopwatch with a 40-minute cap, and nobody reached the cap. A pause in the session,
+  10 min 49 s and the same for everyone, is not counted.
+- **With Proofroom:** the same room ran on the deployed app with the free model, in two live runs on 16 Dec 2026.
 
 ## Results
 
-| Tester | Role | Order | Manual (min) | Proofroom (min) | Saving | Found manually | Found with Proofroom |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
+| | By hand (4 people) | Proofroom |
+| --- | --- | --- |
+| Time to find the contradictions | 23:05, 23:56, 24:32 and 34:14; median **24.2 min**, range 23.1–34.2 | **32 s and 33 s** per run |
+| What was found | Not recorded per person | 8 of the 12 in the tester's key, each with its verbatim quotes and the documents to fix. Two more (the Q3 totals and the SAFE) are listed under *Not checked*. The run shows 18 cards in all |
 
-Median time saved: _TBD_ (range _TBD_).
+The search itself drops from a median of 24.2 minutes by hand to about half a minute. The founder still reads the
+18 cards, chooses a value and evidence for each, and exports. That review is the human checkpoint, and it was not
+timed, so this test does not measure the end-to-end saving.
 
-Reference points: room 1 (evaluation room A) has 22 planted contradictions; the backend lists them in well under a
-second in regex mode (`cmd/eval.py` prints the timing), leaving only the founder's decisions. On the deployed app on
-11 Dec 2026, a live run took 7.5–14.3 s across the five evaluation rooms.
+Proofroom does not find everything. Four of the tester's 12 contradictions are outside what it checks: quarter
+totals, gross margin, an ARPA gap inside its 10% tolerance, and a sentence denying a SAFE that the cap table lists.
+See the [evaluation](../eval.md) for the details.
+
+## Limits
+
+- **Small sample:** four people, one data room. Two of the four built Proofroom, but this room was new to them.
+- **No accuracy comparison:** the contradictions each person found by hand were not recorded, so accuracy is only
+  measured on Proofroom's side.
+- **Machine time only:** Proofroom's figure is the run itself, not the founder's review of the cards.
+- **Not held out:** Proofroom found 7 of 12 on its first run on this room (extractor 2.3.0). Extractor 2.3.1 was then
+  fixed with this room in view, so its 8 of 12 is not a held-out result.
+- **Fuller test ready:** the kit in [`pilot/`](pilot/README.md) times both conditions for each tester on two
+  equivalent rooms in counterbalanced order. It is ready for a fuller test.

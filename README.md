@@ -47,7 +47,7 @@ also bring their own Groq or OpenRouter key for one run; it is never stored or l
 | Document | What it covers |
 | --- | --- |
 | [AI Disclosure Statement](docs/submission/ai-disclosure.md) | Every runtime model, provider and plan, calls and tokens per run, and the tools used to build Proofroom |
-| [Time-Saved Report](docs/submission/time-saved-report.md) | Manual review vs Proofroom on two equivalent synthetic data rooms, with the stopwatch pilot protocol |
+| [Time-Saved Report](docs/submission/time-saved-report.md) | Four people timed searching room H by hand (median 24.2 min) vs Proofroom's run on the same room (about 33 s), with what was and was not measured |
 | [Human Judgment](docs/submission/human-judgment.md) | What the code does, what the founder decides, and the nine checkpoint rules, with the export gate enforced on the server |
 | [Responsible AI](docs/submission/responsible-ai.md) | Data used, privacy, reliability safeguards including prompt-injection defence, known limits, failure cases and bias |
 | [Evaluation](docs/eval.md) | Reproducible benchmark on rooms A–H, before and after extractor 2.3.0, including the narrative-prose rooms F and G and room H, written by an outside tester |
