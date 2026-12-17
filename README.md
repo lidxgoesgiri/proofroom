@@ -277,6 +277,13 @@ with FFmpeg; its AI tools are listed under AI use above.
 - Local mode has not been measured with `gpt-oss:20b`. The evaluation ran local mode with a 1B model on a laptop CPU
   instead: 11 of 12 calls hit the 20-second timeout and fell back to regex.
 
+## 👥 Team
+
+Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agents-founders-hetic-26.devpost.com/) by:
+
+- **이다 바구스 기리** ([@lidxgoesgiri](https://github.com/lidxgoesgiri))
+- [@JuanesaRyan](https://github.com/JuanesaRyan)
+
 ## 📄 License (MIT)
 
 Released under the [MIT License](LICENSE).
