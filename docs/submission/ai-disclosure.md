@@ -47,7 +47,7 @@ documentation.
 ## Demo video
 
 The demo video was made outside the app. None of these tools runs in Proofroom or sees a founder's documents: they
-only processed the video's own narration and a screen recording of the fictional Brindille SAS demo.
+only processed the video's own narration.
 
 | Tool | Model or method | Role in the video | Where it ran |
 | --- | --- | --- | --- |
@@ -55,4 +55,5 @@ only processed the video's own narration and a screen recording of the fictional
 | Whisper | `whisper-small.en` (open-weight) | Checked the narration against the script and timed each caption word | Locally |
 | Background music | A procedural synthesizer script, no AI model | Music bed under the narration | Locally |
 
-The narration script and the edit were prepared with the coding assistant listed above.
+The narration script and the edit were prepared with the coding assistant listed above and reviewed with the planning
+tool listed above.
