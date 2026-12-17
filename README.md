@@ -281,8 +281,8 @@ with FFmpeg; its AI tools are listed under AI use above.
 
 Built for the [AI Agents for Founders Challenge — HETIC 2026](https://ai-agents-founders-hetic-26.devpost.com/) by:
 
-- **이다 바구스 기리** ([@lidxgoesgiri](https://github.com/lidxgoesgiri))
-- [@JuanesaRyan](https://github.com/JuanesaRyan)
+- **Ida Bagus Giri Krisnabhawa** ([@lidxgoesgiri](https://github.com/lidxgoesgiri))
+- **I Wayan Juanesa Ryan Pradita** ([@JuanesaRyan](https://github.com/JuanesaRyan))
 
 ## 📄 License (MIT)
 
