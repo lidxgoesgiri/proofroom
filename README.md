@@ -115,7 +115,8 @@ the signature and recomputes all matching on every preview and export.
 
 ## 🤖 AI Use, Declared
 
-The challenge allows AI tools when they are declared, so every one we used is listed here. The
+The challenge's Equal Access AI Policy requires free or open-weight models at runtime and allows AI tools for building
+when they are declared. Every model and tool we used is listed here; the
 [AI Disclosure Statement](docs/submission/ai-disclosure.md) adds plans, token counts and measurements.
 
 **Inside Proofroom.** Only the extract step calls a model, and it only sends the numeric lines of the deck and
@@ -128,10 +129,11 @@ investor updates. The deployed API tries these free models in order, after a fou
 | 3 | `openai/gpt-oss-20b` | Groq, free plan | Next provider after both OpenRouter models |
 | 4 | `qwen/qwen3.8-27b` | Groq, free plan | Backup for Groq |
 | Last | none (regex) | Backend code | Fallback when no model is reachable, and a backstop for lines the model gave no verified figure for |
-| Local mode | `gpt-oss:20b` | Ollama, on your machine | Replaces the four cloud models when `LLM_PROVIDER=ollama` |
+| Local mode | `gpt-oss:20b` | Ollama, open-weight, on your machine | Replaces the four cloud models when `LLM_PROVIDER=ollama` |
 
-A run makes at most 2 model calls and 7,500 tokens. The model never sees the cap table or financial model, never
-computes or compares numbers, and never recommends which value is correct.
+No paid credits, paid API plans or subscriptions are used at runtime. A run makes at most 2 model calls and 7,500
+tokens. The model never sees the cap table or financial model, never computes or compares numbers, and never
+recommends which value is correct.
 
 **Building Proofroom.** Building Proofroom was AI-assisted. These tools never run in Proofroom and never see a
 founder's documents.
