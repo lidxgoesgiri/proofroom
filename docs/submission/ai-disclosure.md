@@ -39,6 +39,20 @@ only the numeric lines of the deck and investor updates.
 | Claude Code (CLI and desktop app) | Anthropic, Claude Opus 5.5 (`claude-opus-5-5`) | Coding assistant: wrote and refactored backend, frontend and test code; ran the test suites, evaluations, Lighthouse audits and production checks; drafted documentation, including this statement; opened pull requests, and merged them when a team member asked | Paid Anthropic plan | A team member approved every merge into `main` |
 | Google Antigravity | Google Gemini (`gemini-4-neon-xhigh`, `gemini-4-hydrogen-tiered-high` and a Flash model, as recorded in the local logs) | Planning and review: implementation plans, QA and UX audits of the running app through its browser agent, the QA bug-fix plan and the pre-submission checklist | Google AI Pro (paid subscription) | Its plans and findings reached the code only through pull requests a team member approved |
 
-No other AI tool was used to build Proofroom. AI tools proposed, wrote and checked changes; the two student team
-members chose the product and its architecture, approved every merge, and own manual verification, the time-saved
-pilot and the final approval of all code and documentation.
+No other AI tool was used to build the Proofroom application; the tools used for the demo video are listed below. AI
+tools proposed, wrote and checked changes; the two student team members chose the product and its architecture,
+approved every merge, and own manual verification, the time-saved pilot and the final approval of all code and
+documentation.
+
+## Demo video
+
+The demo video was made outside the app. None of these tools runs in Proofroom or sees a founder's documents: they
+only processed the video's own narration and a screen recording of the fictional Brindille SAS demo.
+
+| Tool | Model or method | Role in the video | Where it ran |
+| --- | --- | --- | --- |
+| Kokoro TTS | Kokoro-82M v1.0 (open-weight), voice `af_heart` | English narration | Locally |
+| Whisper | `whisper-small.en` (open-weight) | Checked the narration against the script and timed each caption word | Locally |
+| Background music | A procedural synthesizer script, no AI model | Music bed under the narration | Locally |
+
+The narration script and the edit were prepared with the coding assistant listed above.
